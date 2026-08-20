@@ -87,6 +87,15 @@
     .floatbtn { display: none; }
   }
 
+  /* 抽屉顶部折叠条（仅窄屏显示） */
+  .drawer-bar {
+    display: none; position: sticky; top: 0; z-index: 2; padding: 8px 12px; text-align: right;
+    background: #1b222c; border-bottom: 1px solid #242c36; cursor: pointer; user-select: none;
+    color: #aab4be; font-size: 13px; font-weight: 700;
+  }
+  .drawer-bar:active { background: #232c36; }
+  @media (max-width: 860px) { .drawer-bar { display: block; } }
+
   /* 导入面板 */
   .modal { position: fixed; inset: 0; background: rgba(8,10,14,.72); z-index: 40;
     display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -165,6 +174,7 @@
 
   <div id="main">
     <div id="listPanel">
+      <div class="drawer-bar" id="listCloseBtn">✕ 收起</div>
       <h4>场景</h4>
       <div class="li-item" data-sel="boundary"><span class="dot" style="background:#6b7a8c"></span>外框<span class="tag" id="liBoundary">无</span></div>
       <div class="li-item" data-sel="bay"><span class="dot" style="background:#ffd24a"></span>车位<span class="tag" id="liBay">无</span></div>
@@ -180,6 +190,7 @@
     </div>
 
     <div id="propsPanel">
+      <div class="drawer-bar" id="propsCloseBtn">✕ 收起</div>
       <h4>属性</h4>
       <div id="propsBody" class="prop-empty">选择场景元素或物体<br>显示并编辑属性</div>
     </div>
@@ -1221,8 +1232,6 @@
     var body = document.getElementById("propsBody");
     if (!selected) { body.className = "prop-empty"; body.innerHTML = "选择场景元素或物体<br>显示并编辑属性"; return; }
     body.className = "";
-    // 窄屏：选中后自动滑出属性面板
-    if (isNarrow) togglePanel("props", true);
     var h = "";
     if (selected.type === "object") {
       var o = state.objects[selected.index];
@@ -1629,6 +1638,8 @@
   // 移动端抽屉
   document.getElementById("floatListBtn").addEventListener("click", function () { togglePanel("list"); });
   document.getElementById("floatPropsBtn").addEventListener("click", function () { togglePanel("props"); });
+  document.getElementById("listCloseBtn").addEventListener("click", function () { togglePanel("list", false); });
+  document.getElementById("propsCloseBtn").addEventListener("click", function () { togglePanel("props", false); });
   document.getElementById("fileInput").addEventListener("change", function (e) {
     if (e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
     e.target.value = "";
