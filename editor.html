@@ -463,6 +463,10 @@
     ctx.lineTo(ex - 7 * Math.cos(a - 0.4), ey - 7 * Math.sin(a - 0.4));
     ctx.lineTo(ex - 7 * Math.cos(a + 0.4), ey - 7 * Math.sin(a + 0.4));
     ctx.closePath(); ctx.fillStyle = "#ffd24a"; ctx.fill();
+    // 停车方向标签
+    ctx.font = "bold 11px sans-serif"; ctx.textAlign = "left";
+    ctx.fillStyle = "#ffd24a";
+    ctx.fillText("停车方向", ex + 5, ey + 4);
     ctx.restore();
   }
 
@@ -498,6 +502,26 @@
       var sl = toScreen(last[0], last[1]), ss = toScreen(sp.x, sp.y);
       ctx.strokeStyle = "rgba(127,209,255,0.5)"; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(sl.x, sl.y); ctx.lineTo(ss.x, ss.y); ctx.stroke();
+    }
+    // 车位绘制中：实时显示停车方向（沿最长边估算，黄色箭头）
+    if (d.tool === "bay" && d.pts.length >= 3) {
+      var ang = guessAngle(d.pts);
+      var bx = 0, by = 0;
+      d.pts.forEach(function (q) { bx += q[0]; by += q[1]; });
+      bx /= d.pts.length; by /= d.pts.length;
+      var bc = toScreen(bx, by);
+      var bl = 28;
+      var ex = bc.x + Math.cos(ang) * bl, ey = bc.y + Math.sin(ang) * bl;
+      ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(bc.x, bc.y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - 8 * Math.cos(ang - 0.42), ey - 8 * Math.sin(ang - 0.42));
+      ctx.lineTo(ex - 8 * Math.cos(ang + 0.42), ey - 8 * Math.sin(ang + 0.42));
+      ctx.closePath(); ctx.fillStyle = "#ffd24a"; ctx.fill();
+      ctx.font = "bold 12px sans-serif"; ctx.textAlign = "left";
+      ctx.fillStyle = "#ffd24a";
+      ctx.fillText("停车方向", ex + 6, ey + 4);
     }
     ctx.restore();
   }
@@ -555,25 +579,34 @@
     wheelAt(cx - px * halfW, cy - py * halfW, ang, wlen, wwid);
   }
 
-  // 选中高亮：包围盒 + 中心旋转手柄
+  // 选中高亮：可旋转类型(object/bay/start)显示中心旋转手柄 + 方向线
   function drawSelection() {
     var info = selInfo();
     if (!info) return;
+    var rotatable = selected && (selected.type === "object" || selected.type === "bay" || selected.type === "start");
     var cx = info.cx, cy = info.cy;
     var cs = toScreen(cx, cy);
     ctx.save();
-    // 旋转手柄
-    ctx.beginPath(); ctx.arc(cs.x, cs.y, 7, 0, 7);
-    ctx.fillStyle = "#ffd24a"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
-    // 方向线（object/bay 按角度；start 按朝向）
-    var ang = info.ang != null ? info.ang : 0;
-    var ex = cs.x + Math.cos(ang) * 22, ey = cs.y + Math.sin(ang) * 22;
-    ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
-    ctx.beginPath(); ctx.moveTo(cs.x, cs.y); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.setLineDash([]);
-    // 端点圆
-    ctx.beginPath(); ctx.arc(ex, ey, 4.5, 0, 7);
-    ctx.fillStyle = "#ffd24a"; ctx.fill();
+    if (rotatable) {
+      // 旋转手柄
+      ctx.beginPath(); ctx.arc(cs.x, cs.y, 7, 0, 7);
+      ctx.fillStyle = "#ffd24a"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      // 方向线（object 按首边方向；bay/start 按角度）
+      var ang = info.ang != null ? info.ang : 0;
+      var ex = cs.x + Math.cos(ang) * 22, ey = cs.y + Math.sin(ang) * 22;
+      ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(cs.x, cs.y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(ex, ey, 4.5, 0, 7);
+      ctx.fillStyle = "#ffd24a"; ctx.fill();
+    } else {
+      // 不可旋转（viewport/boundary）：画个小十字标记中心
+      ctx.strokeStyle = "#7fd1ff"; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cs.x - 6, cs.y); ctx.lineTo(cs.x + 6, cs.y);
+      ctx.moveTo(cs.x, cs.y - 6); ctx.lineTo(cs.x, cs.y + 6);
+      ctx.stroke();
+    }
     ctx.restore();
   }
   function selInfo() {
@@ -626,6 +659,16 @@
 
   // 命中检测（select 工具）
   function hitTest(w) {
+    // 旋转手柄优先：当前选中物体的质心手柄（仅 object/bay/start 可旋转）
+    if (selected && (selected.type === "object" || selected.type === "bay" || selected.type === "start")) {
+      var sinfo = selInfo();
+      if (sinfo) {
+        var scs = toScreen(sinfo.cx, sinfo.cy);
+        if (Math.hypot(lastPointer.x - scs.x, lastPointer.y - scs.y) < 14) {
+          return { type: selected.type, index: selected.index, rotate: true };
+        }
+      }
+    }
     // 起点（手柄/车头后轴区域）
     var sp = toScreen(state.start.x, state.start.y);
     if (Math.hypot(sp.x - lastPointer.x, sp.y - lastPointer.y) < 20) return { type: "start" };
