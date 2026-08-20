@@ -216,7 +216,7 @@
 
   // ---------- 关卡 ----------
   // 内置关卡仍用矩形描述(易读)，运行时转换为多边形格式。
-  // 多边形关卡结构：{ name, start, world{w,h}, boundary:[[x,y]...], bay:{poly,ang}, obstacles:[[[x,y]...]], plants:[[[x,y]...]] }
+  // 多边形关卡结构：{ name, start, world{w,h}, boundary:[[x,y]...], bay:{poly,ang}, objects:[{name,poly,color,pattern}], viewport, follow }
   var RECT_LEVELS = [
     // 1 直线入库 —— 竖直车位正下方，无遮挡，纯练手感
     { name: "1 直线入库", start: { x: 20, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
@@ -319,8 +319,7 @@
       name: L.name, start: L.start, world: { w: WORLD_W, h: WORLD_H },
       boundary: worldBoundary(WORLD_W, WORLD_H),
       bay: { poly: rectBayPoly(L.bay), ang: L.bay.ang },
-      obstacles: L.obs.map(rectObsPoly),
-      plants: [],
+      objects: L.obs.map(function (o) { return { name: "障碍物", poly: rectObsPoly(o), color: "#8a93a0", pattern: "hatch" }; }),
       viewport: null,          // 内置关卡默认显示整个场地
       follow: 1                // 视口跟随灵敏度
     };
@@ -338,11 +337,28 @@
       start: o.start || { x: w/2, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
       world: { w: w, h: h }, boundary: bound,
       bay: (o.bay && o.bay.poly && o.bay.poly.length >= 3) ? { poly: o.bay.poly, ang: o.bay.ang || 0 } : null,
-      obstacles: Array.isArray(o.obstacles) ? o.obstacles : [],
-      plants: Array.isArray(o.plants) ? o.plants : [],
+      objects: normalizeObjects(o),
       viewport: (o.viewport && o.viewport.w > 0 && o.viewport.h > 0) ? o.viewport : null,
       follow: (typeof o.follow === "number") ? o.follow : 1
     };
+  }
+  // 物体规范化：objects[{poly,color,pattern}]；兼容旧 obstacles/plants 格式
+  function normalizeObjects(o) {
+    var objs = [];
+    if (Array.isArray(o.objects)) {
+      o.objects.forEach(function (x) {
+        if (x && Array.isArray(x.poly) && x.poly.length >= 3) {
+          objs.push({ name: x.name || "物体", poly: x.poly, color: x.color || "#8a93a0", pattern: x.pattern || "hatch" });
+        }
+      });
+    }
+    if (Array.isArray(o.obstacles)) o.obstacles.forEach(function (p) {
+      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "障碍物", poly: p, color: "#8a93a0", pattern: "hatch" });
+    });
+    if (Array.isArray(o.plants)) o.plants.forEach(function (p) {
+      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "植物", poly: p, color: "#4caf50", pattern: "dot" });
+    });
+    return objs;
   }
 
   // ---------- 状态 ----------
@@ -467,10 +483,10 @@
     for (var i = 0; i < allCorners.length; i++) {
       if (!pointInPoly(allCorners[i].x, allCorners[i].y, bound)) return true;
     }
-    // 障碍 + 植物：多边形与卡车任一 OBB 相交即碰撞
-    var polys = lvl.obstacles.concat(lvl.plants || []);
+    // 物体（建筑/植物统一）：多边形与卡车任一 OBB 相交即碰撞
+    var polys = lvl.objects || [];
     for (var o = 0; o < polys.length; o++) {
-      if (truckHitsPoly(state, TR, TL, polys[o])) return true;
+      if (truckHitsPoly(state, TR, TL, polys[o].poly)) return true;
     }
     return false;
   }
@@ -594,9 +610,8 @@
 
     // 车位
     drawBay();
-    // 障碍 + 植物
-    for (var i = 0; i < lvl.obstacles.length; i++) drawObstaclePoly(lvl.obstacles[i], false);
-    for (var j = 0; j < (lvl.plants || []).length; j++) drawObstaclePoly(lvl.plants[j], true);
+    // 物体（建筑/植物统一，按颜色+纹样绘制）
+    for (var i = 0; i < (lvl.objects || []).length; i++) drawObject(lvl.objects[i]);
 
     // 预测轨迹
     var pts = predict();
@@ -645,21 +660,26 @@
     ctx.beginPath(); ctx.arc(cs.x, cs.y, 4, 0, 7); ctx.fill();
   }
 
-  function drawObstaclePoly(poly, isPlant) {
+  function hexA(hex, a) {
+    var h = String(hex).replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+  }
+  // 物体绘制：多边形 + 颜色 + 纹样（hatch 斜纹/建筑、dot 圆点/植物、solid 实心、none 无填充）
+  function drawObject(ob) {
+    var poly = ob.poly;
     if (!poly || poly.length < 3) return;
+    var c = ob.color || "#8a93a0";
+    var pat = ob.pattern || "hatch";
     ctx.save();
     ctx.beginPath(); polyPathScreen(poly);
-    ctx.fillStyle = isPlant ? "rgba(76,175,80,0.25)" : "#3a4250";
-    ctx.fill();
-    ctx.strokeStyle = isPlant ? "#4caf50" : "#ff8c42"; ctx.lineWidth = 2; ctx.stroke();
-    if (isPlant) {
-      var cen = centroid(poly); var cs = W2S(cen.x, cen.y);
-      ctx.beginPath(); ctx.arc(cs.x, cs.y, Math.max(6, 1.6 * cam.scale), 0, 7);
-      ctx.fillStyle = "rgba(76,175,80,0.55)"; ctx.fill();
-      ctx.strokeStyle = "#2e7d32"; ctx.lineWidth = 2; ctx.stroke();
-    } else {
-      ctx.clip();
-      ctx.strokeStyle = "rgba(255,140,66,0.30)"; ctx.lineWidth = 3;
+    ctx.fillStyle = hexA(c, 0.28); ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke();
+    if (pat === "hatch") {
+      ctx.save();
+      ctx.beginPath(); polyPathScreen(poly); ctx.clip();
+      ctx.strokeStyle = hexA(c, 0.45); ctx.lineWidth = 2;
       var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
       for (var k = 0; k < poly.length; k++) { minx=Math.min(minx,poly[k][0]); maxx=Math.max(maxx,poly[k][0]); miny=Math.min(miny,poly[k][1]); maxy=Math.max(maxy,poly[k][1]); }
       var a = W2S(minx, miny), b = W2S(maxx, maxy);
@@ -667,6 +687,30 @@
       for (var xx = a.x - bh; xx < b.x; xx += 12) {
         ctx.beginPath(); ctx.moveTo(xx, a.y); ctx.lineTo(xx + bh, b.y); ctx.stroke();
       }
+      ctx.restore();
+    } else if (pat === "dot") {
+      ctx.save();
+      ctx.beginPath(); polyPathScreen(poly); ctx.clip();
+      var minx2 = 1e9, maxx2 = -1e9, miny2 = 1e9, maxy2 = -1e9;
+      for (var k2 = 0; k2 < poly.length; k2++) { minx2=Math.min(minx2,poly[k2][0]); maxx2=Math.max(maxx2,poly[k2][0]); miny2=Math.min(miny2,poly[k2][1]); maxy2=Math.max(maxy2,poly[k2][1]); }
+      var stp = 1.6;
+      ctx.fillStyle = hexA(c, 0.6);
+      for (var px = minx2; px <= maxx2; px += stp) for (var py = miny2; py <= maxy2; py += stp) {
+        if (pointInPoly(px, py, poly)) {
+          var d = W2S(px, py);
+          ctx.beginPath(); ctx.arc(d.x, d.y, Math.max(2.5, 0.28 * cam.scale), 0, 7); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    // 名称标签
+    if (ob.name && cam.scale > 7) {
+      var cen = centroid(poly); var cs = W2S(cen.x, cen.y);
+      ctx.font = "11px sans-serif"; ctx.textAlign = "center";
+      var tw = ctx.measureText(ob.name).width;
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(cs.x - tw/2 - 4, cs.y - 15, tw + 8, 15);
+      ctx.fillStyle = "#fff"; ctx.fillText(ob.name, cs.x, cs.y - 3);
     }
     ctx.restore();
   }
