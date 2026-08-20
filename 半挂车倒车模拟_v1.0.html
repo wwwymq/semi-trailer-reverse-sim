@@ -650,19 +650,26 @@
     ctx.beginPath(); polyPathScreen(bound);
     ctx.fillStyle = "#51606f"; ctx.fill();
 
-    // 网格（裁剪在边界内；范围 = 世界 与 外框包围盒 的并集）
+    // 网格（裁剪在边界内；范围 = 外框包围盒，无外框时用世界）
     ctx.save();
     ctx.beginPath(); polyPathScreen(bound); ctx.clip();
     ctx.strokeStyle = "rgba(255,255,255,0.15)"; ctx.lineWidth = 1;
-    var gw = (lvl.world && lvl.world.w > 0) ? lvl.world.w : WORLD_W;
-    var gh = (lvl.world && lvl.world.h > 0) ? lvl.world.h : WORLD_H;
+    var gw, gh;
     if (bound && bound.length >= 3) {
+      var bbx0 = 1e9, bby0 = 1e9, bbx1 = -1e9, bby1 = -1e9;
       for (var bk2 = 0; bk2 < bound.length; bk2++) {
-        gw = Math.max(gw, bound[bk2][0]); gh = Math.max(gh, bound[bk2][1]);
+        bbx0 = Math.min(bbx0, bound[bk2][0]); bbx1 = Math.max(bbx1, bound[bk2][0]);
+        bby0 = Math.min(bby0, bound[bk2][1]); bby1 = Math.max(bby1, bound[bk2][1]);
       }
+      gw = Math.max(1, bbx1 - bbx0); gh = Math.max(1, bby1 - bby0);
+    } else {
+      gw = (lvl.world && lvl.world.w > 0) ? lvl.world.w : WORLD_W;
+      gh = (lvl.world && lvl.world.h > 0) ? lvl.world.h : WORLD_H;
     }
-    for (var gx = 0; gx <= gw; gx += 5) { var a = W2S(gx,0), b = W2S(gx,gh); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
-    for (var gy = 0; gy <= gh; gy += 5) { var c1 = W2S(0,gy), d1 = W2S(gw,gy); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
+    var bOffX = (bound && bound.length >= 3) ? (Math.min.apply(null, bound.map(function (p) { return p[0]; }))) : 0;
+    var bOffY = (bound && bound.length >= 3) ? (Math.min.apply(null, bound.map(function (p) { return p[1]; }))) : 0;
+    for (var gx = 0; gx <= gw; gx += 5) { var a = W2S(gx + bOffX, bOffY), b = W2S(gx + bOffX, gh + bOffY); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+    for (var gy = 0; gy <= gh; gy += 5) { var c1 = W2S(bOffX, gy + bOffY), d1 = W2S(gw + bOffX, gy + bOffY); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
     ctx.restore();
 
     // 外墙描边
