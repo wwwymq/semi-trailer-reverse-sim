@@ -63,6 +63,17 @@
       <button class="tbtn" id="fitBtn" title="适应整个场地">适应</button>
     </div>
     <div class="group">
+      <span class="label">范围预设</span>
+      <button class="tbtn" data-vp="16:9">16:9</button>
+      <button class="tbtn" data-vp="1:1">1:1</button>
+      <button class="tbtn" data-vp="full">全场地</button>
+    </div>
+    <div class="group">
+      <span class="label">跟随</span>
+      <input type="number" id="followInput" value="1" min="0.2" max="3" step="0.2" style="width:52px"
+        title="游戏视口跟随灵敏度（0.2~3，越大跟得越紧）" />
+    </div>
+    <div class="group">
       <span class="label">网格</span>
       <button class="tbtn on" id="snapBtn">吸附 1m</button>
       <input type="number" id="gridSize" value="1" min="0.5" max="5" step="0.5" title="网格尺寸(米)" />
@@ -122,6 +133,7 @@
       obstacles: [],             // 多边形数组
       plants: [],                // 多边形数组
       viewport: null,            // { x,y,w,h } 游戏初始显示范围(世界坐标)
+      follow: 1,                 // 游戏视口跟随灵敏度（0.2~3）
       draft: null                // { layer, pts:[[x,y]...] } 正在绘制的多边形
     };
   }
@@ -666,7 +678,8 @@
       bay: state.bay,
       obstacles: state.obstacles,
       plants: state.plants,
-      viewport: state.viewport
+      viewport: state.viewport,
+      follow: state.follow
     };
   }
 
@@ -681,8 +694,10 @@
     if (Array.isArray(obj.obstacles)) s.obstacles = obj.obstacles;
     if (Array.isArray(obj.plants)) s.plants = obj.plants;
     if (obj.viewport && obj.viewport.w > 0 && obj.viewport.h > 0) s.viewport = obj.viewport;
+    if (typeof obj.follow === "number") s.follow = obj.follow;
     state = s;
     document.getElementById("nameInput").value = s.name;
+    document.getElementById("followInput").value = s.follow;
     undoStack = []; redoStack = [];
     computeView(cv.getBoundingClientRect().width, cv.getBoundingClientRect().height);
     updateUndoButtons();
@@ -758,6 +773,27 @@
   document.getElementById("fitBtn").addEventListener("click", function () {
     var r = cv.getBoundingClientRect();
     fitView(r.width, r.height); draw();
+  });
+  // 显示范围预设
+  document.querySelectorAll("[data-vp]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var kind = this.getAttribute("data-vp");
+      var W = state.world.w, H = state.world.h, vp;
+      if (kind === "full") vp = { x: 0, y: 0, w: W, h: H };
+      else {
+        var w = W * 0.8, h = (kind === "1:1") ? w : w * 9 / 16;
+        vp = { x: (W - w) / 2, y: (H - h) / 2, w: w, h: h };
+      }
+      commit();
+      state.viewport = vp;
+      setMsg("已设置显示范围预设 " + kind + "（" + vp.w.toFixed(1) + "×" + vp.h.toFixed(1) + " 米）");
+      draw();
+    });
+  });
+  // 视口跟随灵敏度
+  document.getElementById("followInput").addEventListener("change", function () {
+    var v = parseFloat(this.value);
+    if (v >= 0.2 && v <= 3) { state.follow = v; setMsg("跟随灵敏度 " + v.toFixed(1) + "（越大跟得越紧）"); }
   });
 
   document.getElementById("snapBtn").addEventListener("click", function () {

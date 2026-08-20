@@ -321,7 +321,8 @@
       bay: { poly: rectBayPoly(L.bay), ang: L.bay.ang },
       obstacles: L.obs.map(rectObsPoly),
       plants: [],
-      viewport: null          // 内置关卡默认显示整个场地
+      viewport: null,          // 内置关卡默认显示整个场地
+      follow: 1                // 视口跟随灵敏度
     };
   }
   // 运行时关卡表（多边形格式）；内置关卡转换而来，编辑器导入的自定义关卡会追加其后
@@ -339,7 +340,8 @@
       bay: (o.bay && o.bay.poly && o.bay.poly.length >= 3) ? { poly: o.bay.poly, ang: o.bay.ang || 0 } : null,
       obstacles: Array.isArray(o.obstacles) ? o.obstacles : [],
       plants: Array.isArray(o.plants) ? o.plants : [],
-      viewport: (o.viewport && o.viewport.w > 0 && o.viewport.h > 0) ? o.viewport : null
+      viewport: (o.viewport && o.viewport.w > 0 && o.viewport.h > 0) ? o.viewport : null,
+      follow: (typeof o.follow === "number") ? o.follow : 1
     };
   }
 
@@ -549,7 +551,8 @@
     var sx = cw / 2 + (tx - cam.x) * cam.scale;
     var sy = ch / 2 + (ty - cam.y) * cam.scale;
     var mL = cw * 0.32, mR = cw * 0.68, mT = ch * 0.30, mB = ch * 0.70; // 安全区
-    var k = Math.min(1, 8 * dt);   // 平滑系数
+    var followMul = (LEVELS[curLevel].follow != null) ? LEVELS[curLevel].follow : 1;
+    var k = Math.min(1, 8 * dt * followMul);   // 平滑系数（灵敏度可调）
     if (sx > mR) cam.x += ((sx - mR) / cam.scale) * k;
     else if (sx < mL) cam.x -= ((mL - sx) / cam.scale) * k;
     if (sy > mB) cam.y += ((sy - mB) / cam.scale) * k;
@@ -602,6 +605,11 @@
     for (var p = 0; p < pts.length; p++) { var sp = W2S(pts[p].x, pts[p].y); if (p===0) ctx.moveTo(sp.x,sp.y); else ctx.lineTo(sp.x,sp.y); }
     ctx.stroke(); ctx.setLineDash([]);
 
+    // 起点幽灵车：刚出发(车头距起点<4m)时淡显起点姿态，提醒原位置
+    if (running) {
+      var st0 = lvl.start;
+      if (Math.hypot(state.x - st0.x, state.y - st0.y) < 4) drawGhostTruck(st0);
+    }
     // 卡车
     drawTruck();
 
@@ -660,6 +668,31 @@
         ctx.beginPath(); ctx.moveTo(xx, a.y); ctx.lineTo(xx + bh, b.y); ctx.stroke();
       }
     }
+    ctx.restore();
+  }
+
+  // 起点幽灵车：半透明轮廓，提示起点位置与姿态
+  function drawGhostTruck(s0) {
+    var fx0 = s0.x + TR.Lf * Math.cos(s0.th1), fy0 = s0.y + TR.Lf * Math.sin(s0.th1);
+    var cab = corners((s0.x + fx0) / 2, (s0.y + fy0) / 2, s0.th1, TR.Lf, TR.w);
+    var Hx = s0.x + TR.d1 * Math.cos(s0.th1), Hy = s0.y + TR.d1 * Math.sin(s0.th1);
+    var P2x = Hx - TL.d2 * Math.cos(s0.th2), P2y = Hy - TL.d2 * Math.sin(s0.th2);
+    var trailer = corners((Hx + P2x) / 2, (Hy + P2y) / 2, s0.th2, TL.d2, TL.w);
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.setLineDash([6, 6]);
+    // 挂车轮廓
+    ctx.beginPath();
+    for (var i = 0; i < 4; i++) { var p = W2S(trailer[i].x, trailer[i].y); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
+    ctx.closePath(); ctx.strokeStyle = "#dfe4ea"; ctx.lineWidth = 1.5; ctx.stroke();
+    // 车头轮廓
+    ctx.beginPath();
+    for (var j = 0; j < 4; j++) { var q = W2S(cab[j].x, cab[j].y); if (j === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); }
+    ctx.closePath(); ctx.strokeStyle = "#e23b3b"; ctx.lineWidth = 1.5; ctx.stroke();
+    // 第五轮
+    var hS = W2S(Hx, Hy);
+    ctx.fillStyle = "#8a94a0"; ctx.beginPath(); ctx.arc(hS.x, hS.y, 3, 0, 7); ctx.fill();
+    ctx.setLineDash([]);
     ctx.restore();
   }
 
