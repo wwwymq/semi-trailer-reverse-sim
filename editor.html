@@ -245,11 +245,15 @@
     updateZoomPct();
   }
   function zoomAt(sx, sy, factor) {
+    // 缩放会改变世界↔屏幕映射：终止进行中的非平移拖动，避免基准坐标错乱
+    if (drag && drag.mode !== "pan") drag = null;
     var w = toWorld(sx, sy);
     var ns = Math.max(MIN_SCALE, Math.min(MAX_SCALE, view.scale * factor));
     if (ns === view.scale) return;
     view.scale = ns;
     view.ox = sx - w.x * ns; view.oy = sy - w.y * ns;
+    // 光标位置未变时同步更新 hoverWorld，预览线不漂移
+    if (lastPointer) hoverWorld = toWorld(lastPointer.x, lastPointer.y);
     updateZoomPct(); draw();
   }
   function panBy(dx, dy) { view.ox += dx; view.oy += dy; draw(); }
@@ -407,17 +411,18 @@
       var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
       o.poly.forEach(function (q) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]); });
       var stp = 1.6;
+      var rad = Math.max(1.5, 0.28 * view.scale);   // 与间距(1.6m)保持固定比例，低缩放不糊团
       ctx.fillStyle = hexA(c, 0.55);
       for (var px = minx; px <= maxx; px += stp) for (var py = miny; py <= maxy; py += stp) {
         if (pointInPoly(px, py, o.poly)) {
           var s = toScreen(px, py);
-          ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(2.5, 0.28 * view.scale), 0, 7); ctx.fill();
+          ctx.beginPath(); ctx.arc(s.x, s.y, rad, 0, 7); ctx.fill();
         }
       }
       ctx.restore();
     } else if (o.pattern === "hatch") {
       ctx.save(); ctx.beginPath(); polyPathScreen(o.poly); ctx.clip();
-      var minx2 = 1e9, miny2 = 1e9, maxy2 = -1e9;
+      var minx2 = 1e9, maxx2 = -1e9, miny2 = 1e9, maxy2 = -1e9;
       o.poly.forEach(function (q) { minx2 = Math.min(minx2, q[0]); maxx2 = Math.max(maxx2, q[0]); miny2 = Math.min(miny2, q[1]); maxy2 = Math.max(maxy2, q[1]); });
       ctx.strokeStyle = hexA(c, 0.5); ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1121,6 +1126,7 @@
   cv.addEventListener("touchmove", function (e) {
     e.preventDefault();
     if (pinch && e.touches.length === 2) {
+      if (drag && drag.mode !== "pan") drag = null;   // 双指缩放时终止进行中的拖动
       var r = cv.getBoundingClientRect();
       var t0 = e.touches[0], t1 = e.touches[1];
       var d = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
@@ -1128,6 +1134,8 @@
       var w0 = toWorld(mx, my);
       view.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, pinch.scale0 * (d / pinch.d0)));
       view.ox = mx - w0.x * view.scale; view.oy = my - w0.y * view.scale;
+      lastPointer = { x: mx, y: my };
+      hoverWorld = toWorld(mx, my);
       updateZoomPct(); draw();
       return;
     }
