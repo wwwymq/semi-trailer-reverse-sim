@@ -1064,10 +1064,13 @@
     }
     e.target.value = "";
   });
-  // 编辑器「测试」写入的本地存储关卡，自动载入
+  // 编辑器「测试」写入的本地存储关卡，自动载入；带 ?test=1 时直接进入该关开玩
   try {
     var ct = localStorage.getItem("ct_custom_level");
-    if (ct) importLevelText(ct, false);
+    if (ct) {
+      importLevelText(ct, false);
+      if (location.search.indexOf("test=1") >= 0) startGame();
+    }
   } catch (e) {}
   // 加载所有已保存的导入/自定义关卡（ct_saved_levels）——主页列表可见、可玩、可删除
   try {

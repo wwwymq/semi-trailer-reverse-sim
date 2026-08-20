@@ -1397,7 +1397,7 @@
     } catch (e) {}
   }
   window.gameBridge = {
-    onActivate: function(opt){ if (opt && opt.reloadCustom) gReloadCustom(); },
+    onActivate: function(opt){ if (opt && opt.reloadCustom) { gReloadCustom(); if (opt.play) startGame(); } },
     onDeactivate: function(){ input.left = input.right = input.fwd = input.rev = false; }
   };
   var gEditBtn = document.getElementById("gEditBtn");
@@ -2784,8 +2784,8 @@
     var lvl = buildLevel();
     if (!lvl) return;
     try { localStorage.setItem("ct_custom_level", JSON.stringify(lvl)); } catch (e) {}
-    // 单文件整合版：直接切回游戏视图并重载自定义关卡
-    if (window.semiSwitch) { window.semiSwitch("game", { reloadCustom: true }); setMsg("已保存并切回游戏"); return; }
+    // 单文件整合版：直接切回游戏视图并重载自定义关卡（play: 直接进入该关开玩）
+    if (window.semiSwitch) { window.semiSwitch("game", { reloadCustom: true, play: true }); setMsg("已保存并切回游戏"); return; }
     // iframe 整合版：通知父窗口切到游戏视图（父窗口会重载游戏读取关卡）；独立打开时新开窗口
     if (window.self !== window.top) {
       try { parent.postMessage({ type: "semi-game-switch" }, "*"); } catch (e) {}
