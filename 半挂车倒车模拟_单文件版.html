@@ -1223,7 +1223,7 @@
       x.textContent = "✕";
       x.addEventListener("click", function (ev) {
         ev.stopPropagation();
-        if (!confirm("确认删除关卡「" + lv.name + "」？")) return;
+        // 直接删除（不用 confirm：预览沙箱 iframe 会禁用原生对话框）
         LEVELS.splice(i, 1);
         if (curLevel >= LEVELS.length) curLevel = LEVELS.length - 1;
         refreshDelMode();
@@ -1281,6 +1281,16 @@
   try {
     var ct = localStorage.getItem("ct_custom_level");
     if (ct) importLevelText(ct, false);
+  } catch (e) {}
+  // 加载所有已保存的导入/自定义关卡（ct_saved_levels）——主页列表可见、可玩、可删除
+  try {
+    var savedArr = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]");
+    if (Array.isArray(savedArr)) savedArr.forEach(function (sl) {
+      if (sl && sl.bay && sl.name) {
+        var dup = LEVELS.some(function (x) { return x.name === sl.name; });
+        if (!dup) { LEVELS.push(sl); addLevelCard(LEVELS.length - 1); }
+      }
+    });
   } catch (e) {}
 
   function startGame() {
