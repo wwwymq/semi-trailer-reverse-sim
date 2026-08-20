@@ -69,8 +69,14 @@
   .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; margin: 16px 0; }
   .lv {
     text-align: center; padding: 12px 4px; border-radius: 12px; background: #3a4453; border: 1px solid #333d49;
-    cursor: pointer; transition: .15s; pointer-events: auto; overflow: hidden;
+    cursor: pointer; transition: .15s; pointer-events: auto; overflow: hidden; position: relative;
   }
+  .lv .delx {
+    position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; line-height: 20px;
+    border-radius: 50%; background: #ff5b5b; color: #fff; font-size: 13px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.5);
+  }
+  .lv .delx:hover { background: #ff4040; }
   .lv:hover, .lv.sel { background: #2f6df0; border-color: #2f6df0; }
   .lv b { display: block; font-size: 16px; }
   .lv span { font-size: 11px; color: #aab4be; }
@@ -949,9 +955,30 @@
   function addLevelCard(i) {
     var lv = LEVELS[i];
     var d = document.createElement("div");
-    d.className = "lv" + (i === 0 ? " sel" : "");
+    d.className = "lv" + (i === curLevel ? " sel" : "");
     d.innerHTML = "<b>" + (i + 1) + "</b><span>" + lv.name + "</span>";
     d.addEventListener("click", function(){ selectLevel(i); });
+    // 删除模式：自定义/导入关卡(索引>=10)右上角显示 ✕ 角标
+    if (delMode && i >= 10) {
+      var x = document.createElement("span");
+      x.className = "delx";
+      x.textContent = "✕";
+      x.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (!confirm("确认删除关卡「" + lv.name + "」？")) return;
+        LEVELS.splice(i, 1);
+        if (curLevel >= LEVELS.length) curLevel = LEVELS.length - 1;
+        refreshDelMode();
+        selectLevel(curLevel);
+        try {
+          var arr = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]");
+          arr = arr.filter(function (x) { return x.name !== lv.name; });
+          localStorage.setItem("ct_saved_levels", JSON.stringify(arr));
+        } catch (e) {}
+        setImportMsg("已删除关卡：" + lv.name);
+      });
+      d.appendChild(x);
+    }
     levelSel.appendChild(d);
   }
   LEVELS.forEach(function(_, i){ addLevelCard(i); });
@@ -1017,29 +1044,17 @@
     resetState(); running = true;
   });
 
-  // 删除导入/自定义关卡（内置 10 关不可删）
-  document.getElementById("deleteLevelBtn").addEventListener("click", function(){
-    var customs = [];
-    for (var i = 10; i < LEVELS.length; i++) customs.push({ idx: i, name: LEVELS[i].name });
-    if (!customs.length) { setImportMsg("没有可删除的导入/自定义关卡"); return; }
-    var list = customs.map(function (c, j) { return (j + 1) + ". " + c.name; }).join("\n");
-    var input = prompt("选择要删除的导入/自定义关卡：\n\n" + list + "\n\n输入序号后确认删除（取消=不删除）", "1");
-    if (input == null) return;
-    var num = parseInt(input, 10);
-    if (isNaN(num) || num < 1 || num > customs.length) { setImportMsg("无效序号"); return; }
-    var del = customs[num - 1];
-    if (!confirm("确认删除关卡「" + del.name + "」？")) return;
-    LEVELS.splice(del.idx, 1);
+  // 删除模式：点「删除关卡」进入，自定义/导入关卡卡片右上角出现 ✕ 角标，点 ✕ 删除；再按一下结束
+  var delMode = false;
+  function refreshDelMode() {
     levelSel.innerHTML = "";
     LEVELS.forEach(function (_, j) { addLevelCard(j); });
-    if (curLevel >= LEVELS.length) curLevel = LEVELS.length - 1;
-    selectLevel(curLevel);
-    try {
-      var arr = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]");
-      arr = arr.filter(function (x) { return x.name !== del.name; });
-      localStorage.setItem("ct_saved_levels", JSON.stringify(arr));
-    } catch (e) {}
-    setImportMsg("已删除关卡：" + del.name);
+    document.getElementById("deleteLevelBtn").textContent = delMode ? "✓ 完成" : "🗑 删除关卡";
+  }
+  document.getElementById("deleteLevelBtn").addEventListener("click", function () {
+    delMode = !delMode;
+    refreshDelMode();
+    if (delMode) setImportMsg("点击自定义关卡右上角 ✕ 删除（内置关卡不可删）");
   });
 
   // 初始
