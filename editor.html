@@ -579,7 +579,10 @@
     wheelAt(cx - px * halfW, cy - py * halfW, ang, wlen, wwid);
   }
 
-  // 选中高亮：可旋转类型(object/bay/start)显示中心旋转手柄 + 方向线
+  // 旋转手柄与质心的屏幕距离（常量，drawSelection 与 hitTest 共用）
+  var SEL_ROT_DIST = 26;
+
+  // 选中高亮：可旋转类型(object/bay/start)在方向线末端显示独立旋转手柄(小圆点)
   function drawSelection() {
     var info = selInfo();
     if (!info) return;
@@ -588,17 +591,18 @@
     var cs = toScreen(cx, cy);
     ctx.save();
     if (rotatable) {
-      // 旋转手柄
-      ctx.beginPath(); ctx.arc(cs.x, cs.y, 7, 0, 7);
-      ctx.fillStyle = "#ffd24a"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
-      // 方向线（object 按首边方向；bay/start 按角度）
       var ang = info.ang != null ? info.ang : 0;
-      var ex = cs.x + Math.cos(ang) * 22, ey = cs.y + Math.sin(ang) * 22;
+      var ex = cs.x + Math.cos(ang) * SEL_ROT_DIST, ey = cs.y + Math.sin(ang) * SEL_ROT_DIST;
+      // 方向线（从质心到手柄）
       ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(cs.x, cs.y); ctx.lineTo(ex, ey); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.beginPath(); ctx.arc(ex, ey, 4.5, 0, 7);
-      ctx.fillStyle = "#ffd24a"; ctx.fill();
+      // 旋转手柄：末端黄色小圆点（拖它旋转）
+      ctx.beginPath(); ctx.arc(ex, ey, 6.5, 0, 7);
+      ctx.fillStyle = "#ffd24a"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      // 质心小点（仅示意，不响应拖动）
+      ctx.beginPath(); ctx.arc(cs.x, cs.y, 3, 0, 7);
+      ctx.fillStyle = "rgba(255,210,74,0.8)"; ctx.fill();
     } else {
       // 不可旋转（viewport/boundary）：画个小十字标记中心
       ctx.strokeStyle = "#7fd1ff"; ctx.lineWidth = 1.5;
@@ -659,12 +663,14 @@
 
   // 命中检测（select 工具）
   function hitTest(w) {
-    // 旋转手柄优先：当前选中物体的质心手柄（仅 object/bay/start 可旋转）
+    // 旋转手柄优先：方向线末端的黄色小圆点（仅 object/bay/start 可旋转）
     if (selected && (selected.type === "object" || selected.type === "bay" || selected.type === "start")) {
       var sinfo = selInfo();
       if (sinfo) {
+        var sang = sinfo.ang != null ? sinfo.ang : 0;
         var scs = toScreen(sinfo.cx, sinfo.cy);
-        if (Math.hypot(lastPointer.x - scs.x, lastPointer.y - scs.y) < 14) {
+        var hx = scs.x + Math.cos(sang) * SEL_ROT_DIST, hy = scs.y + Math.sin(sang) * SEL_ROT_DIST;
+        if (Math.hypot(lastPointer.x - hx, lastPointer.y - hy) < 13) {
           return { type: selected.type, index: selected.index, rotate: true };
         }
       }
