@@ -176,10 +176,10 @@
   function emptyState() {
     return {
       name: "自定义关卡",
-      world: { w: 40, h: 58 },
+      world: { w: 80, h: 100 },
       grid: 1,
       snap: true,
-      start: { x: 20, y: 9, th1: -Math.PI / 2, th2: -Math.PI / 2 },
+      start: { x: 40, y: 18, th1: -Math.PI / 2, th2: -Math.PI / 2 },
       boundary: null,
       bay: null,
       viewport: null,
@@ -238,8 +238,7 @@
   }
   function fitView(cw, ch) {
     var pad = 24;
-    // 默认比"适应整个世界"放大 1.4 倍：车辆更大、更好编辑，场地略超出视口可平移查看
-    var s = Math.min((cw - 2 * pad) / state.world.w, (ch - 2 * pad) / state.world.h) * 1.4;
+    var s = Math.min((cw - 2 * pad) / state.world.w, (ch - 2 * pad) / state.world.h);
     view.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, s));
     view.ox = (cw - state.world.w * view.scale) / 2;
     view.oy = (ch - state.world.h * view.scale) / 2;
@@ -377,7 +376,10 @@
   }
 
   function drawGrid(r) {
-    var g = state.grid * view.scale;
+    var base = state.grid * view.scale;
+    var step = state.grid;
+    while (base < 6) { step *= 2; base *= 2; }   // 太密时自动放大步长（1→2→4→8m）
+    var g = step * view.scale;
     if (g < 6) return;
     ctx.lineWidth = 1; ctx.strokeStyle = "rgba(120,140,160,0.10)";
     var x0 = view.ox, x1 = view.ox + state.world.w * view.scale;
@@ -855,7 +857,7 @@
     else if (selected.type === "boundary") { state.boundary = null; }
     else if (selected.type === "bay") { state.bay = null; }
     else if (selected.type === "viewport") { state.viewport = null; }
-    else if (selected.type === "start") { state.start = { x: 20, y: 9, th1: -Math.PI / 2, th2: -Math.PI / 2 }; }
+    else if (selected.type === "start") { state.start = { x: 40, y: 18, th1: -Math.PI / 2, th2: -Math.PI / 2 }; }
     selected = null;
     setMsg("已删除");
     refreshAll();
