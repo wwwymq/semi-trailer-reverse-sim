@@ -81,6 +81,8 @@
       <button class="tbtn tool-btn" data-tool="boundary" title="画场地外框">外框</button>
       <button class="tbtn tool-btn" data-tool="bay" title="画停车位">车位</button>
       <button class="tbtn tool-btn" data-tool="object" title="画物体(建筑/植物等)">物体</button>
+      <button class="tbtn tool-btn" data-tool="rect" title="拖出矩形物体">矩形</button>
+      <button class="tbtn tool-btn" data-tool="circle" title="拖出圆形物体">圆形</button>
       <button class="tbtn tool-btn" data-tool="viewport" title="游戏初始显示范围">显示范围</button>
       <button class="tbtn tool-btn" data-tool="start" title="放置起点">起点</button>
     </div>
@@ -284,7 +286,7 @@
     refreshAll();
   }
   function toolName(t) {
-    return { select: "选择", boundary: "外框", bay: "车位", object: "物体", viewport: "显示范围", start: "起点" }[t];
+    return { select: "选择", boundary: "外框", bay: "车位", object: "物体", rect: "矩形", circle: "圆形", viewport: "显示范围", start: "起点" }[t];
   }
   function toolHint(t) {
     if (t === "select") return "点击物体拖动移动，拖黄色手柄旋转，Delete 删除，双击物体改名";
@@ -292,6 +294,8 @@
     if (t === "viewport") return "拖出矩形=游戏初始显示范围；选中后可移动/缩放/删除";
     if (t === "bay") return "沿车位边缘点击连成闭合多边形，双击/Enter 完成";
     if (t === "boundary") return "沿场地外缘点击连成闭合多边形（卡车须在其内部）";
+    if (t === "rect") return "按住拖动画出矩形物体，松开完成；右侧属性可改颜色/纹样";
+    if (t === "circle") return "按住从圆心拖出半径画出圆形物体，松开完成";
     return "点击连成物体多边形，双击/Enter 完成；完成后再右侧属性里改颜色/纹样";
   }
   function draftClean() { state.draft = null; }
@@ -394,6 +398,23 @@
       ctx.strokeStyle = "#7fd1ff"; ctx.lineWidth = 1.5; ctx.setLineDash([5,4]);
       ctx.strokeRect(Math.min(a.x,b.x), Math.min(a.y,b.y), Math.abs(b.x-a.x), Math.abs(b.y-a.y));
       ctx.setLineDash([]); ctx.restore();
+    }
+    // 矩形/圆形拖拽预览
+    if ((tool === "rect" || tool === "circle") && drag && (drag.mode === "rectNew" || drag.mode === "circleNew")) {
+      var pa = toScreen(drag.x0, drag.y0), pb = toScreen(drag.cx, drag.cy);
+      ctx.save();
+      ctx.strokeStyle = "#7fd1ff"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      if (drag.mode === "rectNew") {
+        ctx.strokeRect(Math.min(pa.x,pb.x), Math.min(pa.y,pb.y), Math.abs(pb.x-pa.x), Math.abs(pb.y-pa.y));
+      } else {
+        var rPx = Math.hypot(pb.x - pa.x, pb.y - pa.y);
+        ctx.beginPath(); ctx.arc(pa.x, pa.y, rPx, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pa.x, pa.y, 3.5, 0, 7);
+        ctx.fillStyle = "#7fd1ff"; ctx.fill();
+      }
+      ctx.restore();
     }
     // 起点车辆
     drawStartTruck(state.start);
@@ -774,6 +795,12 @@
       refreshAll();
       return;
     }
+    if (tool === "rect" || tool === "circle") {
+      commit();
+      drag = { mode: tool === "rect" ? "rectNew" : "circleNew", x0: w.x, y0: w.y, cx: w.x, cy: w.y };
+      draw();
+      return;
+    }
     // 多边形工具（外框/车位/物体）：开始或继续绘制
     if (tool === "boundary" || tool === "bay" || tool === "object") {
       if (!state.draft || state.draft.tool !== tool) state.draft = { tool: tool, pts: [] };
@@ -861,6 +888,10 @@
       case "vpNew":
         drag.cx = w.x; drag.cy = w.y;
         break;
+      case "rectNew":
+      case "circleNew":
+        drag.cx = w.x; drag.cy = w.y;
+        break;
     }
     refreshAll();
   }
@@ -875,6 +906,30 @@
           selected = { type: "viewport" };
           setMsg("已设置初始显示范围 " + w.toFixed(1) + " × " + h.toFixed(1) + " 米");
         } else setMsg("显示范围太小（至少 2×2 米）");
+      } else if (drag.mode === "rectNew") {
+        var rx = Math.min(drag.x0, drag.cx), ry = Math.min(drag.y0, drag.cy);
+        var rw = Math.abs(drag.cx - drag.x0), rh = Math.abs(drag.cy - drag.y0);
+        if (rw >= 0.8 && rh >= 0.8) {
+          var rn = "矩形" + (state.objects.length + 1);
+          state.objects.push({ name: rn, poly: [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]],
+            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch" });
+          selected = { type: "object", index: state.objects.length - 1 };
+          setMsg("已创建" + rn + "（" + rw.toFixed(1) + "×" + rh.toFixed(1) + "m）");
+        } else setMsg("矩形太小（至少 0.8×0.8 米）");
+      } else if (drag.mode === "circleNew") {
+        var r = Math.hypot(drag.cx - drag.x0, drag.cy - drag.y0);
+        if (r >= 0.6) {
+          var cn = "圆形" + (state.objects.length + 1);
+          var cpoly = [];
+          for (var a = 0; a < 32; a++) {
+            var an = a / 32 * Math.PI * 2;
+            cpoly.push([drag.x0 + r * Math.cos(an), drag.y0 + r * Math.sin(an)]);
+          }
+          state.objects.push({ name: cn, poly: cpoly,
+            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "dot" });
+          selected = { type: "object", index: state.objects.length - 1 };
+          setMsg("已创建" + cn + "（半径 " + r.toFixed(1) + "m）");
+        } else setMsg("圆形太小（半径至少 0.6 米）");
       }
       drag = null; cv.style.cursor = "crosshair"; refreshAll();
     }
@@ -1172,7 +1227,7 @@
       }
       return;
     }
-    finishDraft();
+    if (tool === "boundary" || tool === "bay" || tool === "object") finishDraft();
   });
   cv.addEventListener("contextmenu", function (e) { e.preventDefault(); if (tool === "select") deleteSelected(); else popVertex(); });
   cv.addEventListener("wheel", function (e) {
