@@ -174,6 +174,8 @@
     <div class="group">
       <button class="tbtn" id="undoBtn" title="撤回 (Ctrl+Z)">↶</button>
       <button class="tbtn" id="redoBtn" title="前进 (Ctrl+Y)">↷</button>
+      <button class="tbtn" id="copyBtn" title="复制选中物体 (Ctrl+C)">📋</button>
+      <button class="tbtn" id="pasteBtn" title="粘贴物体 (Ctrl+V)">📥</button>
       <button class="tbtn" id="finishBtn" title="闭合当前多边形 (双击/Enter)">● 闭合</button>
       <button class="tbtn" id="popBtn" title="删除最后一个顶点 (右键/Backspace)">⌫ 退点</button>
       <button class="tbtn" id="deleteBtn" title="删除选中物体 (Delete)">✕ 删除</button>
@@ -1253,6 +1255,28 @@
     setMsg("已删除");
     refreshAll();
   }
+  // ---------- 物体复制 / 粘贴 ----------
+  var copyBuf = null;
+  function copyObj() {
+    if (!selected || selected.type !== "object") { setMsg("请先选中一个物体再复制"); return; }
+    var o = state.objects[selected.index];
+    if (!o) return;
+    copyBuf = JSON.parse(JSON.stringify(o));
+    setMsg("已复制：" + (copyBuf.name || "物体"));
+    document.getElementById("pasteBtn").style.opacity = 1;
+  }
+  function pasteObj() {
+    if (!copyBuf) { setMsg("剪贴板为空，先复制一个物体"); return; }
+    commit();
+    var c = JSON.parse(JSON.stringify(copyBuf));
+    // 副本整体平移 1.5m，避免与原物体完全重叠
+    c.poly = c.poly.map(function (q) { return [q[0] + 1.5, q[1] + 1.5]; });
+    c.name = (c.name || "物体") + " 副本";
+    state.objects.push(c);
+    selected = { type: "object", index: state.objects.length - 1 };
+    setMsg("已粘贴：" + c.name);
+    refreshAll();
+  }
 
   function setMsg(m) {
     var el = document.getElementById("msg");
@@ -1725,6 +1749,8 @@
   });
   document.getElementById("undoBtn").addEventListener("click", undo);
   document.getElementById("redoBtn").addEventListener("click", redo);
+  document.getElementById("copyBtn").addEventListener("click", copyObj);
+  document.getElementById("pasteBtn").addEventListener("click", pasteObj);
   document.getElementById("finishBtn").addEventListener("click", finishDraft);
   document.getElementById("popBtn").addEventListener("click", popVertex);
   document.getElementById("deleteBtn").addEventListener("click", deleteSelected);
@@ -1750,6 +1776,8 @@
     if (e.code === "Space") { panning = true; cv.style.cursor = "grab"; e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copyObj(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); pasteObj(); }
     else if (e.key === "Enter") finishDraft();
     else if (e.key === "Escape") { if (state.draft) { commit(); draftClean(); refreshAll(); } }
     else if (e.key === "Delete") deleteSelected();
