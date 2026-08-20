@@ -70,6 +70,19 @@
     #listPanel { display: none; }
     #propsPanel { display: none; }
   }
+
+  /* 导入面板 */
+  .modal { position: fixed; inset: 0; background: rgba(8,10,14,.72); z-index: 40;
+    display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal.hidden { display: none; }
+  .modal-box { background: #1b2129; border: 1px solid #2c3540; border-radius: 16px; padding: 18px;
+    width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto; }
+  .imp-section { margin: 10px 0; }
+  .imp-section > b { font-size: 12px; color: #8b97a3; }
+  .imp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 8px; }
+  .imp-item { text-align: center; padding: 10px 6px; border-radius: 10px; background: #232c36;
+    border: 1px solid #333d49; cursor: pointer; font-size: 12px; color: #cdd6df; user-select: none; transition: .12s; }
+  .imp-item:hover { background: #2f6df0; border-color: #2f6df0; color: #fff; }
 </style>
 </head>
 <body>
@@ -160,6 +173,25 @@
     <span>光标：<b id="stCursor">-</b></span>
     <span id="hint">选择工具：点击物体拖动移动，拖黄色手柄旋转，Delete 删除</span>
     <span id="msg"></span>
+  </div>
+</div>
+
+<!-- 导入关卡面板 -->
+<div id="importModal" class="modal hidden">
+  <div class="modal-box">
+    <h4 style="margin-bottom:6px;color:#7fd1ff;letter-spacing:1px">导入关卡</h4>
+    <div class="imp-section">
+      <b>内置关卡（点击载入重新编辑）</b>
+      <div id="impBuiltin" class="imp-grid"></div>
+    </div>
+    <div class="imp-section">
+      <b>本地关卡（游戏里导入过的）</b>
+      <div id="impLocal" class="imp-grid"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="tbtn" id="impFileBtn" style="flex:1">📂 从 JSON 文件导入…</button>
+      <button class="tbtn" id="impClose">取消</button>
+    </div>
   </div>
 </div>
 
@@ -1218,11 +1250,112 @@
       try {
         var obj = JSON.parse(reader.result);
         loadLevel(obj);
+        closeImportModal();
         setMsg("已导入：" + (obj.name || "关卡"));
       } catch (err) { setMsg("JSON 解析失败：" + err.message); }
     };
     reader.readAsText(file);
   }
+
+  // ---------- 导入面板 ----------
+  function openImportModal() {
+    var modal = document.getElementById("importModal");
+    // 内置关卡
+    var bi = document.getElementById("impBuiltin");
+    bi.innerHTML = "";
+    BUILTIN_LEVELS.forEach(function (L) {
+      var d = document.createElement("div");
+      d.className = "imp-item";
+      d.innerHTML = "<b>" + esc(L.name) + "</b>";
+      d.addEventListener("click", function () {
+        loadLevel(rectToEditorLevel(L));
+        closeImportModal();
+        setMsg("已导入内置关卡：" + L.name + "（可重新编辑）");
+      });
+      bi.appendChild(d);
+    });
+    // 本地关卡
+    var loc = document.getElementById("impLocal");
+    loc.innerHTML = "";
+    var saved = localLevels();
+    if (!saved.length) {
+      loc.innerHTML = '<div class="prop-note" style="margin-top:8px">（暂无——游戏里导入过关卡后会出现在这里，可回来重新编辑）</div>';
+    }
+    saved.forEach(function (s) {
+      var d = document.createElement("div");
+      d.className = "imp-item";
+      d.innerHTML = "<b>" + esc(s.name) + "</b>";
+      d.addEventListener("click", function () {
+        loadLevel(s.data);
+        closeImportModal();
+        setMsg("已导入本地关卡：" + s.name + "（可重新编辑）");
+      });
+      loc.appendChild(d);
+    });
+    modal.classList.remove("hidden");
+  }
+  function closeImportModal() {
+    document.getElementById("importModal").classList.add("hidden");
+  }
+  // ---------- 内置关卡（与游戏 index.html RECT_LEVELS 一致，供导入编辑）----------
+  var BUILTIN_LEVELS = [
+    { name: "1 直线入库", start: { x: 20, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 20, y: 47, ang: -Math.PI/2, L: 18, W: 6 }, obs: [] },
+    { name: "2 侧方位移", start: { x: 26, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 13, y: 47, ang: -Math.PI/2, L: 18, W: 6 }, obs: [] },
+    { name: "3 夹巷偏移", start: { x: 20, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 21, y: 47, ang: -Math.PI/2, L: 17, W: 5.0 },
+      obs: [ {x:14,y:14,w:3,h:44}, {x:24,y:14,w:3,h:44} ] },
+    { name: "4 锥桶门", start: { x: 20, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 20, y: 47, ang: -Math.PI/2, L: 18, W: 6 },
+      obs: [ {x:15.6,y:30.4,w:1.2,h:1.2}, {x:23.2,y:30.4,w:1.2,h:1.2} ] },
+    { name: "5 偏位避障", start: { x: 27, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 13, y: 47, ang: -Math.PI/2, L: 17, W: 5.6 },
+      obs: [ {x:21,y:20,w:2.5,h:30} ] },
+    { name: "6 直角靠台(左)", start: { x: 30, y: 11, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 14, y: 46, ang: 0, L: 18, W: 6.5 }, obs: [] },
+    { name: "7 直角靠台(右)", start: { x: 10, y: 11, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 26, y: 46, ang: 0, L: 18, W: 6.5 }, obs: [] },
+    { name: "8 靠台锥桶门", start: { x: 30, y: 11, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 13, y: 46, ang: 0, L: 17, W: 6.5 },
+      obs: [ {x:18,y:33,w:1.3,h:1.3}, {x:25,y:33,w:1.3,h:1.3} ] },
+    { name: "9 Z形绕行", start: { x: 30, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 13, y: 47, ang: -Math.PI/2, L: 17, W: 5.6 },
+      obs: [ {x:0,y:16,w:18,h:3}, {x:22,y:39,w:18,h:3} ] },
+    { name: "10 紧库靠台", start: { x: 10, y: 11, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 26, y: 46, ang: 0, L: 16, W: 5.4 },
+      obs: [ {x:22,y:41,w:1.3,h:1.3}, {x:30,y:41,w:1.3,h:1.3} ] }
+  ];
+  // 内置矩形关卡 → 编辑器多边形关卡
+  function rectToEditorLevel(L) {
+    var W = 40, H = 58;
+    var c = Math.cos(L.bay.ang), s = Math.sin(L.bay.ang);
+    var bayPoly = [[-L.bay.L/2,-L.bay.W/2],[L.bay.L/2,-L.bay.W/2],[L.bay.L/2,L.bay.W/2],[-L.bay.L/2,L.bay.W/2]]
+      .map(function (p) { return [L.bay.x + p[0]*c - p[1]*s, L.bay.y + p[0]*s + p[1]*c]; });
+    return {
+      name: L.name, world: { w: W, h: H }, grid: 1,
+      start: { x: L.start.x, y: L.start.y, th1: L.start.th1, th2: L.start.th2 },
+      boundary: [[0,0],[W,0],[W,H],[0,H]],
+      bay: { poly: bayPoly, ang: L.bay.ang },
+      objects: L.obs.map(function (o) {
+        return { name: "障碍物", poly: [[o.x,o.y],[o.x+o.w,o.y],[o.x+o.w,o.y+o.h],[o.x,o.y+o.h]],
+          color: "#8a93a0", pattern: "hatch", ang: 0, solid: true };
+      }),
+      viewport: null, follow: 1
+    };
+  }
+  // 本地存储里的关卡（游戏导入过的 + 最近测试关卡）
+  function localLevels() {
+    var arr = [];
+    try {
+      var saved = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]");
+      if (Array.isArray(saved)) saved.forEach(function (x) { if (x && x.name) arr.push({ name: x.name, data: x }); });
+      var cur = localStorage.getItem("ct_custom_level");
+      if (cur) { try { var d = JSON.parse(cur); arr.unshift({ name: d.name || "最近测试关卡", data: d }); } catch (e) {} }
+    } catch (e) {}
+    return arr;
+  }
+
   // 兼容旧格式：obstacles/plants → objects；ang/solid 透传（旧 obstacles=solid、plants=装饰）
   function migrateObjects(o) {
     var objs = [];
@@ -1391,7 +1524,9 @@
   document.getElementById("exportBtn").addEventListener("click", exportJSON);
   document.getElementById("testBtn").addEventListener("click", testInGame);
   document.getElementById("nameInput").addEventListener("input", function () { state.name = this.value; });
-  document.getElementById("importBtn").addEventListener("click", function () { document.getElementById("fileInput").click(); });
+  document.getElementById("importBtn").addEventListener("click", openImportModal);
+  document.getElementById("impClose").addEventListener("click", closeImportModal);
+  document.getElementById("impFileBtn").addEventListener("click", function () { document.getElementById("fileInput").click(); });
   document.getElementById("fileInput").addEventListener("change", function (e) {
     if (e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
     e.target.value = "";

@@ -974,8 +974,21 @@
       addLevelCard(LEVELS.length - 1);
       selectLevel(LEVELS.length - 1);
       setImportMsg("已载入：" + lvl.name);
+      saveCustomLevel(lvl);
       if (fromEditor) { document.getElementById("overlay").classList.remove("hidden"); }
     } catch (e) { setImportMsg("导入失败：" + e.message); }
+  }
+  // 导入的关卡持久化，供编辑器回读重新编辑
+  function saveCustomLevel(lvl) {
+    try {
+      var arr = [];
+      try { arr = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]"); } catch (e) {}
+      if (!Array.isArray(arr)) arr = [];
+      arr = arr.filter(function (x) { return x.name !== lvl.name; });
+      arr.push(lvl);
+      if (arr.length > 50) arr = arr.slice(arr.length - 50);
+      localStorage.setItem("ct_saved_levels", JSON.stringify(arr));
+    } catch (e) {}
   }
   function setImportMsg(m) { document.getElementById("importMsg").textContent = m; }
   document.getElementById("importBtn").addEventListener("click", function(){ document.getElementById("fileInput").click(); });
