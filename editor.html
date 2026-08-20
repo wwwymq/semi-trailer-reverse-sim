@@ -387,7 +387,7 @@
     return { select: "选择", boundary: "外框", bay: "车位", object: "物体", viewport: "显示范围", start: "起点" }[t];
   }
   function toolHint(t) {
-    if (t === "select") return "拖动移动，拖黄色圆点旋转，拖右下角方块缩放，Delete 删除，双击改名";
+    if (t === "select") return "拖动移动，拖黄色圆点旋转，拖右下角=等比、右缘=横向、下缘=纵向缩放，Delete 删除";
     if (t === "start") return "点击放置起点，拖动中心移动、拖黄色手柄旋转（红色车头为前进方向）";
     if (t === "viewport") return "拖出矩形=游戏初始显示范围；选中后可移动/缩放/删除";
     if (t === "bay") {
@@ -768,15 +768,21 @@
       ctx.moveTo(cs.x, cs.y - 6); ctx.lineTo(cs.x, cs.y + 6);
       ctx.stroke();
     }
-    // 缩放手柄（object/bay）：包围盒右下角小方块
+    // 缩放手柄（object/bay）：右下角等比、右中 X、下中 Y
     if (selected && (selected.type === "object" || selected.type === "bay")) {
       var spoly = selected.type === "object" ? state.objects[selected.index] : state.bay;
       if (spoly && spoly.poly) {
         var bb = bboxOf(spoly.poly);
-        var bs = toScreen(bb.maxx, bb.maxy);
+        var cor = toScreen(bb.maxx, bb.maxy);
+        var mx = toScreen(bb.maxx, (bb.miny + bb.maxy) / 2);
+        var my = toScreen((bb.minx + bb.maxx) / 2, bb.maxy);
         ctx.fillStyle = "#7fd1ff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
-        ctx.fillRect(bs.x - 6, bs.y - 6, 12, 12);
-        ctx.strokeRect(bs.x - 6, bs.y - 6, 12, 12);
+        // 等比（右下角方块）
+        ctx.fillRect(cor.x - 6, cor.y - 6, 12, 12); ctx.strokeRect(cor.x - 6, cor.y - 6, 12, 12);
+        // X 方向（右缘横条）
+        ctx.fillRect(mx.x - 7, mx.y - 3, 14, 6); ctx.strokeRect(mx.x - 7, mx.y - 3, 14, 6);
+        // Y 方向（下缘竖条）
+        ctx.fillRect(my.x - 3, my.y - 7, 6, 14); ctx.strokeRect(my.x - 3, my.y - 7, 6, 14);
       }
     }
     ctx.restore();
@@ -833,15 +839,20 @@
 
   // 命中检测（select 工具）
   function hitTest(w) {
-    // 缩放手柄：包围盒右下角小方块（object/bay）
+    // 缩放手柄：右下角等比 / 右中 X / 下中 Y（object/bay）
     if (selected && (selected.type === "object" || selected.type === "bay")) {
       var spoly2 = selected.type === "object" ? state.objects[selected.index] : state.bay;
       if (spoly2 && spoly2.poly) {
         var bb2 = bboxOf(spoly2.poly);
-        var bs2 = toScreen(bb2.maxx, bb2.maxy);
-        if (Math.hypot(lastPointer.x - bs2.x, lastPointer.y - bs2.y) < 15) {
-          return { type: selected.type, index: selected.index, scale: true };
-        }
+        var cor2 = toScreen(bb2.maxx, bb2.maxy);
+        var mx2 = toScreen(bb2.maxx, (bb2.miny + bb2.maxy) / 2);
+        var my2 = toScreen((bb2.minx + bb2.maxx) / 2, bb2.maxy);
+        if (Math.hypot(lastPointer.x - cor2.x, lastPointer.y - cor2.y) < 15)
+          return { type: selected.type, index: selected.index, scale: true, axis: "both" };
+        if (Math.hypot(lastPointer.x - mx2.x, lastPointer.y - mx2.y) < 13)
+          return { type: selected.type, index: selected.index, scale: true, axis: "x" };
+        if (Math.hypot(lastPointer.x - my2.x, lastPointer.y - my2.y) < 13)
+          return { type: selected.type, index: selected.index, scale: true, axis: "y" };
       }
     }
     // 旋转手柄优先：方向线末端的黄色小圆点（仅 object/bay/start 可旋转）
@@ -953,13 +964,29 @@
       var so = state.objects[selected.index];
       var c3 = centroid(so.poly);
       var w0 = toWorld(p.x, p.y);
-      drag = { mode: "objScale", index: selected.index, poly: so.poly.slice(), cx: c3.x, cy: c3.y,
-        d0: Math.max(0.01, Math.hypot(w0.x - c3.x, w0.y - c3.y)) };
+      if (hit.axis === "x") {
+        drag = { mode: "objScaleX", index: selected.index, poly: so.poly.slice(), cx: c3.x,
+          d0: Math.max(0.01, Math.abs(w0.x - c3.x)) };
+      } else if (hit.axis === "y") {
+        drag = { mode: "objScaleY", index: selected.index, poly: so.poly.slice(), cy: c3.y,
+          d0: Math.max(0.01, Math.abs(w0.y - c3.y)) };
+      } else {
+        drag = { mode: "objScale", index: selected.index, poly: so.poly.slice(), cx: c3.x, cy: c3.y,
+          d0: Math.max(0.01, Math.hypot(w0.x - c3.x, w0.y - c3.y)) };
+      }
     } else if (hit.type === "bay" && hit.scale) {
       var c4 = centroid(state.bay.poly);
       var w1 = toWorld(p.x, p.y);
-      drag = { mode: "bayScale", poly: state.bay.poly.slice(), cx: c4.x, cy: c4.y,
-        d0: Math.max(0.01, Math.hypot(w1.x - c4.x, w1.y - c4.y)) };
+      if (hit.axis === "x") {
+        drag = { mode: "bayScaleX", poly: state.bay.poly.slice(), cx: c4.x,
+          d0: Math.max(0.01, Math.abs(w1.x - c4.x)) };
+      } else if (hit.axis === "y") {
+        drag = { mode: "bayScaleY", poly: state.bay.poly.slice(), cy: c4.y,
+          d0: Math.max(0.01, Math.abs(w1.y - c4.y)) };
+      } else {
+        drag = { mode: "bayScale", poly: state.bay.poly.slice(), cx: c4.x, cy: c4.y,
+          d0: Math.max(0.01, Math.hypot(w1.x - c4.x, w1.y - c4.y)) };
+      }
     } else if (hit.type === "start") {
       drag = { mode: "startMove", ox: state.start.x, oy: state.start.y, th1: state.start.th1, th2: state.start.th2, wx: w.x, wy: w.y };
       if (hit.rotate) drag.mode = "startRotate";
@@ -1035,6 +1062,30 @@
         var d2 = Math.max(0.01, Math.hypot(w6.x - drag.cx, w6.y - drag.cy));
         var f2 = Math.max(0.1, Math.min(10, d2 / drag.d0));
         state.bay.poly = scalePoly(drag.poly, drag.cx, drag.cy, f2);
+        break;
+      }
+      case "objScaleX": {
+        var w7 = toWorld(p.x, p.y);
+        var fx = Math.max(0.1, Math.min(10, Math.abs(w7.x - drag.cx) / drag.d0));
+        state.objects[drag.index].poly = drag.poly.map(function (q) { return [drag.cx + (q[0] - drag.cx) * fx, q[1]]; });
+        break;
+      }
+      case "objScaleY": {
+        var w8 = toWorld(p.x, p.y);
+        var fy = Math.max(0.1, Math.min(10, Math.abs(w8.y - drag.cy) / drag.d0));
+        state.objects[drag.index].poly = drag.poly.map(function (q) { return [q[0], drag.cy + (q[1] - drag.cy) * fy]; });
+        break;
+      }
+      case "bayScaleX": {
+        var w9 = toWorld(p.x, p.y);
+        var fx2 = Math.max(0.1, Math.min(10, Math.abs(w9.x - drag.cx) / drag.d0));
+        state.bay.poly = drag.poly.map(function (q) { return [drag.cx + (q[0] - drag.cx) * fx2, q[1]]; });
+        break;
+      }
+      case "bayScaleY": {
+        var w10 = toWorld(p.x, p.y);
+        var fy2 = Math.max(0.1, Math.min(10, Math.abs(w10.y - drag.cy) / drag.d0));
+        state.bay.poly = drag.poly.map(function (q) { return [q[0], drag.cy + (q[1] - drag.cy) * fy2]; });
         break;
       }
       case "boundaryMove": {
