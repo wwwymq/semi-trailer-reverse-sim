@@ -1988,16 +1988,20 @@
       else list = [obj];
       var ok = 0, names = [];
       list.forEach(function (item) {
+        if (!item || typeof item !== "object") return;
         var lvl = normalizeLevel(item);
         if (!lvl.bay) return;
-        var dup = LEVELS.some(function (x) { return x.name === lvl.name; });
-        if (dup) return;
+        // 同名关卡自动加序号改名，保证批量导入不丢关
+        var base = lvl.name || "导入关卡";
+        var name = base, n = 2;
+        while (LEVELS.some(function (x) { return x.name === name; })) { name = base + " (" + n + ")"; n++; }
+        lvl.name = name;
         LEVELS.push(lvl);
         addLevelCard(LEVELS.length - 1);
         saveCustomLevel(lvl);
-        ok++; names.push(lvl.name);
+        ok++; names.push(name);
       });
-      if (ok === 0) { setImportMsg("未载入有效关卡（缺少车位或重复）"); return; }
+      if (ok === 0) { setImportMsg("未载入有效关卡（缺少车位定义）"); return; }
       selectLevel(LEVELS.length - 1);
       setImportMsg("已载入 " + ok + " 关：" + names.join("、"));
       if (fromEditor) { document.getElementById("overlay").classList.remove("hidden"); }

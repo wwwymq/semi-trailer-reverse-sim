@@ -247,6 +247,18 @@
   </div>
 </div>
 
+<!-- JSON 文件含多关时：选择要载入的关卡 -->
+<div id="pickModal" class="modal hidden">
+  <div class="modal-box">
+    <h4 style="margin-bottom:6px;color:#7fd1ff;letter-spacing:1px">选择要导入的关卡</h4>
+    <div style="font-size:12px;color:#9fb6c9;margin-bottom:8px">该 JSON 文件包含多个关卡，点击一个载入编辑（关闭后可再次导入选择其他关卡）：</div>
+    <div id="pickList" class="imp-grid"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="tbtn" id="pickClose" style="flex:1">取消</button>
+    </div>
+  </div>
+</div>
+
 <!-- 导出关卡面板：勾选 1 个 = 单关 JSON；勾多个 = 关卡数组 JSON -->
 <div id="exportModal" class="modal hidden">
   <div class="modal-box">
@@ -1550,17 +1562,40 @@
         if (Array.isArray(obj)) list = obj;
         else if (obj && Array.isArray(obj.levels)) list = obj.levels;
         else list = [obj];
+        list = list.filter(function (it) { return it && typeof it === "object"; });
         if (list.length === 0) { setMsg("JSON 中没有关卡"); return; }
-        loadLevel(list[0]);
-        closeImportModal();
-        if (list.length > 1) {
-          setMsg("检测到 " + list.length + " 个关卡，已载入第 1 个「" + (list[0].name || "关卡") + "」，其余可逐个导入编辑");
-        } else {
+        if (list.length === 1) {
+          loadLevel(list[0]);
+          closeImportModal();
           setMsg("已导入：" + (list[0].name || "关卡"));
+        } else {
+          // 多关：弹出选择面板，点击某个关卡载入编辑
+          openPickModal(list);
         }
       } catch (err) { setMsg("JSON 解析失败：" + err.message); }
     };
     reader.readAsText(file);
+  }
+  // 多关选择：列出 JSON 文件中的关卡，点击载入编辑
+  function openPickModal(list) {
+    var el = document.getElementById("pickList");
+    el.innerHTML = "";
+    list.forEach(function (L, i) {
+      var nm = L.name || ("关卡 " + (i + 1));
+      var d = document.createElement("div");
+      d.className = "imp-item";
+      d.innerHTML = "<b>" + esc(nm) + "</b>";
+      d.addEventListener("click", function () {
+        loadLevel(L);
+        closePickModal();
+        setMsg("已导入：「" + nm + "」（文件共 " + list.length + " 关，可再次导入选择其他关卡）");
+      });
+      el.appendChild(d);
+    });
+    document.getElementById("pickModal").classList.remove("hidden");
+  }
+  function closePickModal() {
+    document.getElementById("pickModal").classList.add("hidden");
   }
 
   // ---------- 导入面板 ----------
@@ -2782,6 +2817,7 @@
   document.getElementById("nameInput").addEventListener("input", function () { state.name = this.value; });
   document.getElementById("importBtn").addEventListener("click", openImportModal);
   document.getElementById("impClose").addEventListener("click", closeImportModal);
+  document.getElementById("pickClose").addEventListener("click", closePickModal);
   document.getElementById("impFileBtn").addEventListener("click", function () { document.getElementById("fileInput").click(); });
   // 移动端抽屉
   document.getElementById("menuBtn").addEventListener("click", function () { toggleToolbar(); });
