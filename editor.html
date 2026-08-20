@@ -86,8 +86,8 @@
     </div>
     <div class="group" id="shapeGroup" style="display:none">
       <span class="label">形状</span>
-      <button class="tbtn on" data-shape="poly">多边形</button>
-      <button class="tbtn" data-shape="rect">矩形</button>
+      <button class="tbtn" data-shape="poly">多边形</button>
+      <button class="tbtn on" data-shape="rect">矩形</button>
       <button class="tbtn" data-shape="circle">圆形</button>
     </div>
     <div class="group">
@@ -277,7 +277,7 @@
 
   // ---------- 工具与选中 ----------
   var tool = "select";
-  var shape = "poly";   // 物体绘制形状：poly | rect | circle
+  var shape = "rect";   // 物体绘制形状：poly | rect | circle（默认矩形）
   var selected = null;   // {type:'boundary'|'bay'|'viewport'|'start'|'object', index}
   function setTool(t) {
     tool = t;
