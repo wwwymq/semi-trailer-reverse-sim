@@ -504,17 +504,19 @@
     var fx = st.x + TR.Lf * d1x, fy = st.y + TR.Lf * d1y;
     // 挂车（白）
     polyFillStroke(rectCorners((Hx + P2x) / 2, (Hy + P2y) / 2, st.th2, TL.d2, TL.w), "#dfe4ea", "#8d97a1", 1.4);
-    // 挂车双后桥轮
-    wheelAt(P2x + 0.8 * d2x, P2y + 0.8 * d2y, st.th2, 0.9, 0.45);
-    wheelAt(P2x + 2.1 * d2x, P2y + 2.1 * d2y, st.th2, 0.9, 0.45);
+    // 挂车双后桥（每桥左右一对轮，与游戏 drawAxle 一致）
+    var halfW2 = TL.w / 2 - 0.05;
+    drawAxleAt(P2x + 0.8 * d2x, P2y + 0.8 * d2y, st.th2, halfW2, 0.9, 0.45);
+    drawAxleAt(P2x + 2.1 * d2x, P2y + 2.1 * d2y, st.th2, halfW2, 0.9, 0.45);
     // 车头（红）
     polyFillStroke(rectCorners((st.x + fx) / 2, (st.y + fy) / 2, st.th1, TR.Lf, TR.w), "#e23b3b", "#9c1f1f", 1.4);
     // 驾驶室横带（车头前端 1/4 深色，指示前进方向）
     var cabX = st.x + (TR.Lf - 1.5) * d1x, cabY = st.y + (TR.Lf - 1.5) * d1y;
     polyFillStroke(rectCorners(cabX, cabY, st.th1, 1.5, TR.w - 0.35), "#9c1f1f", "rgba(0,0,0,0)", 0);
-    // 车头后桥 + 前桥轮
-    wheelAt(st.x + 0.7 * d1x, st.y + 0.7 * d1y, st.th1, 0.9, 0.45);
-    wheelAt(st.x + (TR.Lf - 1.3) * d1x, st.y + (TR.Lf - 1.3) * d1y, st.th1, 0.9, 0.45);
+    // 车头后桥 + 前桥（各一对轮，与游戏 drawAxle 一致；起点 steer=0 前轮为直行）
+    var halfW1 = TR.w / 2 - 0.05;
+    drawAxleAt(st.x + 0.7 * d1x, st.y + 0.7 * d1y, st.th1, halfW1, 0.9, 0.45);
+    drawAxleAt(st.x + (TR.Lf - 1.3) * d1x, st.y + (TR.Lf - 1.3) * d1y, st.th1, halfW1, 0.9, 0.45);
     // 第五轮
     var hS = toScreen(Hx, Hy);
     ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS.x, hS.y, Math.max(3, 0.14 * sc), 0, 7); ctx.fill();
@@ -537,6 +539,12 @@
     ctx.closePath();
     ctx.fillStyle = "#15191e"; ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.lineWidth = 0.8; ctx.stroke();
+  }
+  // 一根车轴画左右一对轮（与游戏 drawAxle 一致：沿轴垂直方向 ±halfW）
+  function drawAxleAt(cx, cy, ang, halfW, wlen, wwid) {
+    var px = -Math.sin(ang), py = Math.cos(ang);
+    wheelAt(cx + px * halfW, cy + py * halfW, ang, wlen, wwid);
+    wheelAt(cx - px * halfW, cy - py * halfW, ang, wlen, wwid);
   }
 
   // 选中高亮：包围盒 + 中心旋转手柄
