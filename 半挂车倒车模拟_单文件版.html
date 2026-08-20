@@ -1215,7 +1215,7 @@
     var d = document.createElement("div");
     d.className = "lv" + (i === curLevel ? " sel" : "");
     d.innerHTML = "<b>" + (i + 1) + "</b><span>" + lv.name + "</span>";
-    d.addEventListener("click", function(){ exitDelMode(); selectLevel(i); });
+    d.addEventListener("click", function(){ selectLevel(i); });
     // 删除模式：自定义/导入关卡(索引>=10)右上角显示 ✕ 角标
     if (delMode && i >= 10) {
       var x = document.createElement("span");
