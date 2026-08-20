@@ -319,7 +319,7 @@
       name: L.name, start: L.start, world: { w: WORLD_W, h: WORLD_H },
       boundary: worldBoundary(WORLD_W, WORLD_H),
       bay: { poly: rectBayPoly(L.bay), ang: L.bay.ang },
-      objects: L.obs.map(function (o) { return { name: "障碍物", poly: rectObsPoly(o), color: "#8a93a0", pattern: "hatch" }; }),
+      objects: L.obs.map(function (o) { return { name: "障碍物", poly: rectObsPoly(o), color: "#8a93a0", pattern: "hatch", ang: 0, solid: true }; }),
       viewport: null,          // 内置关卡默认显示整个场地
       follow: 1                // 视口跟随灵敏度
     };
@@ -342,21 +342,22 @@
       follow: (typeof o.follow === "number") ? o.follow : 1
     };
   }
-  // 物体规范化：objects[{poly,color,pattern}]；兼容旧 obstacles/plants 格式
+  // 物体规范化：objects[{poly,color,pattern,ang,solid}]；兼容旧 obstacles/plants 格式（旧障碍物=碰撞、植物=装饰）
   function normalizeObjects(o) {
     var objs = [];
     if (Array.isArray(o.objects)) {
       o.objects.forEach(function (x) {
         if (x && Array.isArray(x.poly) && x.poly.length >= 3) {
-          objs.push({ name: x.name || "物体", poly: x.poly, color: x.color || "#8a93a0", pattern: x.pattern || "hatch" });
+          objs.push({ name: x.name || "物体", poly: x.poly, color: x.color || "#8a93a0", pattern: x.pattern || "hatch",
+            ang: (typeof x.ang === "number") ? x.ang : 0, solid: x.solid !== false });
         }
       });
     }
     if (Array.isArray(o.obstacles)) o.obstacles.forEach(function (p) {
-      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "障碍物", poly: p, color: "#8a93a0", pattern: "hatch" });
+      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "障碍物", poly: p, color: "#8a93a0", pattern: "hatch", ang: 0, solid: true });
     });
     if (Array.isArray(o.plants)) o.plants.forEach(function (p) {
-      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "植物", poly: p, color: "#4caf50", pattern: "dot" });
+      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "植物", poly: p, color: "#4caf50", pattern: "dot", ang: 0, solid: false });
     });
     return objs;
   }
@@ -483,9 +484,10 @@
     for (var i = 0; i < allCorners.length; i++) {
       if (!pointInPoly(allCorners[i].x, allCorners[i].y, bound)) return true;
     }
-    // 物体（建筑/植物统一）：多边形与卡车任一 OBB 相交即碰撞
+    // 物体（障碍物 solid 参与碰撞；装饰 solid:false 不参与）
     var polys = lvl.objects || [];
     for (var o = 0; o < polys.length; o++) {
+      if (polys[o].solid === false) continue;
       if (truckHitsPoly(state, TR, TL, polys[o].poly)) return true;
     }
     return false;
@@ -666,20 +668,23 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
   }
-  // 物体绘制：多边形 + 颜色 + 纹样（hatch 斜纹/建筑、dot 圆点/植物、solid 实心、none 无填充）
+  // 物体绘制：多边形 + 颜色 + 纹样（hatch 斜纹/建筑、dot 圆点/植物、solid 实心、none 无填充）；装饰(非碰撞)淡化+虚线
   function drawObject(ob) {
     var poly = ob.poly;
     if (!poly || poly.length < 3) return;
     var c = ob.color || "#8a93a0";
     var pat = ob.pattern || "hatch";
+    var isSolid = ob.solid !== false;
     ctx.save();
     ctx.beginPath(); polyPathScreen(poly);
-    ctx.fillStyle = hexA(c, 0.28); ctx.fill();
-    ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = hexA(c, isSolid ? 0.28 : 0.10); ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = 2;
+    if (!isSolid) ctx.setLineDash([5, 4]);
+    ctx.stroke(); ctx.setLineDash([]);
     if (pat === "hatch") {
       ctx.save();
       ctx.beginPath(); polyPathScreen(poly); ctx.clip();
-      ctx.strokeStyle = hexA(c, 0.45); ctx.lineWidth = 2;
+      ctx.strokeStyle = hexA(c, 0.45 * (isSolid ? 1 : 0.4)); ctx.lineWidth = 2;
       var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
       for (var k = 0; k < poly.length; k++) { minx=Math.min(minx,poly[k][0]); maxx=Math.max(maxx,poly[k][0]); miny=Math.min(miny,poly[k][1]); maxy=Math.max(maxy,poly[k][1]); }
       var a = W2S(minx, miny), b = W2S(maxx, maxy);
@@ -694,7 +699,7 @@
       var minx2 = 1e9, maxx2 = -1e9, miny2 = 1e9, maxy2 = -1e9;
       for (var k2 = 0; k2 < poly.length; k2++) { minx2=Math.min(minx2,poly[k2][0]); maxx2=Math.max(maxx2,poly[k2][0]); miny2=Math.min(miny2,poly[k2][1]); maxy2=Math.max(maxy2,poly[k2][1]); }
       var stp = 1.6;
-      ctx.fillStyle = hexA(c, 0.6);
+      ctx.fillStyle = hexA(c, 0.6 * (isSolid ? 1 : 0.4));
       for (var px = minx2; px <= maxx2; px += stp) for (var py = miny2; py <= maxy2; py += stp) {
         if (pointInPoly(px, py, poly)) {
           var d = W2S(px, py);

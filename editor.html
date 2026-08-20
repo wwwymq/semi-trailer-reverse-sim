@@ -80,11 +80,15 @@
       <button class="tbtn tool-btn on" data-tool="select" title="选择/移动/旋转 (V)">选择</button>
       <button class="tbtn tool-btn" data-tool="boundary" title="画场地外框">外框</button>
       <button class="tbtn tool-btn" data-tool="bay" title="画停车位">车位</button>
-      <button class="tbtn tool-btn" data-tool="object" title="画物体(建筑/植物等)">物体</button>
-      <button class="tbtn tool-btn" data-tool="rect" title="拖出矩形物体">矩形</button>
-      <button class="tbtn tool-btn" data-tool="circle" title="拖出圆形物体">圆形</button>
+      <button class="tbtn tool-btn" data-tool="object" title="画物体(多边形/矩形/圆形，可设碰撞/装饰)">物体</button>
       <button class="tbtn tool-btn" data-tool="viewport" title="游戏初始显示范围">显示范围</button>
       <button class="tbtn tool-btn" data-tool="start" title="放置起点">起点</button>
+    </div>
+    <div class="group" id="shapeGroup" style="display:none">
+      <span class="label">形状</span>
+      <button class="tbtn on" data-shape="poly">多边形</button>
+      <button class="tbtn" data-shape="rect">矩形</button>
+      <button class="tbtn" data-shape="circle">圆形</button>
     </div>
     <div class="group">
       <span class="label">视图</span>
@@ -273,6 +277,7 @@
 
   // ---------- 工具与选中 ----------
   var tool = "select";
+  var shape = "poly";   // 物体绘制形状：poly | rect | circle
   var selected = null;   // {type:'boundary'|'bay'|'viewport'|'start'|'object', index}
   function setTool(t) {
     tool = t;
@@ -281,12 +286,24 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-tool]"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-tool") === t);
     });
+    // 形状切换组仅物体工具可见
+    var sg = document.getElementById("shapeGroup");
+    if (sg) sg.style.display = (t === "object") ? "flex" : "none";
     document.getElementById("stTool").textContent = toolName(t);
     document.getElementById("hint").textContent = toolHint(t);
     refreshAll();
   }
+  function setShape(s) {
+    shape = s;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-shape]"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-shape") === s);
+    });
+    draftClean();
+    document.getElementById("hint").textContent = toolHint("object");
+    refreshAll();
+  }
   function toolName(t) {
-    return { select: "选择", boundary: "外框", bay: "车位", object: "物体", rect: "矩形", circle: "圆形", viewport: "显示范围", start: "起点" }[t];
+    return { select: "选择", boundary: "外框", bay: "车位", object: "物体", viewport: "显示范围", start: "起点" }[t];
   }
   function toolHint(t) {
     if (t === "select") return "点击物体拖动移动，拖黄色手柄旋转，Delete 删除，双击物体改名";
@@ -294,9 +311,12 @@
     if (t === "viewport") return "拖出矩形=游戏初始显示范围；选中后可移动/缩放/删除";
     if (t === "bay") return "沿车位边缘点击连成闭合多边形，双击/Enter 完成";
     if (t === "boundary") return "沿场地外缘点击连成闭合多边形（卡车须在其内部）";
-    if (t === "rect") return "按住拖动画出矩形物体，松开完成；右侧属性可改颜色/纹样";
-    if (t === "circle") return "按住从圆心拖出半径画出圆形物体，松开完成";
-    return "点击连成物体多边形，双击/Enter 完成；完成后再右侧属性里改颜色/纹样";
+    if (t === "object") {
+      if (shape === "rect") return "按住拖动画出矩形物体，松开完成；右侧可改颜色/纹样/碰撞";
+      if (shape === "circle") return "按住从圆心拖出半径画出圆形物体，松开完成";
+      return "点击连成物体多边形，双击/Enter 完成；右侧可改颜色/纹样/碰撞";
+    }
+    return "";
   }
   function draftClean() { state.draft = null; }
 
@@ -400,7 +420,7 @@
       ctx.setLineDash([]); ctx.restore();
     }
     // 矩形/圆形拖拽预览
-    if ((tool === "rect" || tool === "circle") && drag && (drag.mode === "rectNew" || drag.mode === "circleNew")) {
+    if (drag && (drag.mode === "rectNew" || drag.mode === "circleNew")) {
       var pa = toScreen(drag.x0, drag.y0), pb = toScreen(drag.cx, drag.cy);
       ctx.save();
       ctx.strokeStyle = "#7fd1ff"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
@@ -442,15 +462,18 @@
   function fillPoly(poly, color) { ctx.beginPath(); polyPathScreen(poly); ctx.fillStyle = color; ctx.fill(); }
   function strokePoly(poly, color, w) { ctx.beginPath(); polyPathScreen(poly); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke(); }
 
-  // 物体绘制：按颜色 + 纹样（hatch 斜纹 / dot 圆点 / solid / none）
+  // 物体绘制：按颜色 + 纹样（hatch 斜纹 / dot 圆点 / solid / none）；非碰撞物体(装饰)淡化+虚线
   function drawObject(o, i) {
     var isSel = selected && selected.type === "object" && selected.index === i;
+    var isSolid = o.solid !== false;
     var c = o.color || "#8a93a0";
-    var alpha = isSel ? 0.30 : 0.45;
+    var alpha = isSel ? 0.30 : (isSolid ? 0.45 : 0.15);
     ctx.save();
     ctx.beginPath(); polyPathScreen(o.poly);
     ctx.fillStyle = hexA(c, alpha); ctx.fill();
-    ctx.strokeStyle = isSel ? "#7fd1ff" : c; ctx.lineWidth = isSel ? 2.5 : 2; ctx.stroke();
+    ctx.strokeStyle = isSel ? "#7fd1ff" : c; ctx.lineWidth = isSel ? 2.5 : 2;
+    if (!isSolid && !isSel) ctx.setLineDash([5, 4]);
+    ctx.stroke(); ctx.setLineDash([]);
     if (o.pattern === "dot") {
       ctx.save(); ctx.beginPath(); polyPathScreen(o.poly); ctx.clip();
       var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
@@ -484,7 +507,7 @@
       ctx.fillStyle = "rgba(0,0,0,0.55)";
       var tw = ctx.measureText(o.name).width;
       ctx.fillRect(cs.x - tw/2 - 4, cs.y - 14, tw + 8, 15);
-      ctx.fillStyle = "#fff"; ctx.fillText(o.name, cs.x, cs.y - 2);
+      ctx.fillStyle = "#fff"; ctx.fillText(o.name + (o.solid === false ? "（装饰）" : ""), cs.x, cs.y - 2);
     }
     ctx.restore();
   }
@@ -663,7 +686,9 @@
     if (selected.type === "object") {
       var o = state.objects[selected.index]; if (!o) return null;
       var c = centroid(o.poly);
-      var ang = Math.atan2(o.poly[1][1] - o.poly[0][1], o.poly[1][0] - o.poly[0][0]);
+      // 朝向：优先 ang 参数；旧数据回退为首边方向
+      var ang = (typeof o.ang === "number") ? o.ang
+        : Math.atan2(o.poly[1][1] - o.poly[0][1], o.poly[1][0] - o.poly[0][0]);
       return { cx: c.x, cy: c.y, ang: ang };
     }
     if (selected.type === "bay" && state.bay) {
@@ -795,14 +820,14 @@
       refreshAll();
       return;
     }
-    if (tool === "rect" || tool === "circle") {
+    if (tool === "object" && (shape === "rect" || shape === "circle")) {
       commit();
-      drag = { mode: tool === "rect" ? "rectNew" : "circleNew", x0: w.x, y0: w.y, cx: w.x, cy: w.y };
+      drag = { mode: shape === "rect" ? "rectNew" : "circleNew", x0: w.x, y0: w.y, cx: w.x, cy: w.y };
       draw();
       return;
     }
-    // 多边形工具（外框/车位/物体）：开始或继续绘制
-    if (tool === "boundary" || tool === "bay" || tool === "object") {
+    // 多边形工具（外框/车位/物体-多边形）：开始或继续绘制
+    if (tool === "boundary" || tool === "bay" || (tool === "object" && shape === "poly")) {
       if (!state.draft || state.draft.tool !== tool) state.draft = { tool: tool, pts: [] };
       state.draft.pts.push([w.x, w.y]);
       draw();
@@ -817,7 +842,7 @@
     } else if (hit.type === "object") {
       var o = state.objects[selected.index];
       var c = centroid(o.poly);
-      drag = { mode: "objMove", index: selected.index, poly: o.poly.slice(), cx: c.x, cy: c.y, wx: w.x, wy: w.y };
+      drag = { mode: "objMove", index: selected.index, poly: o.poly.slice(), cx: c.x, cy: c.y, wx: w.x, wy: w.y, ang: (typeof o.ang === "number" ? o.ang : 0) };
       if (hit.rotate) drag.mode = "objRotate";
     } else if (hit.type === "bay") {
       var bc = centroid(state.bay.poly);
@@ -858,6 +883,7 @@
         var cs = toScreen(info.cx, info.cy);
         var ang = Math.atan2(p.y - cs.y, p.x - cs.x) - drag.ang0;
         state.objects[drag.index].poly = rotatePoly(drag.poly, ang);
+        state.objects[drag.index].ang = (drag.ang + ang) % (Math.PI * 2);
         break;
       }
       case "bayMove": {
@@ -912,7 +938,7 @@
         if (rw >= 0.8 && rh >= 0.8) {
           var rn = "矩形" + (state.objects.length + 1);
           state.objects.push({ name: rn, poly: [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]],
-            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch" });
+            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch", ang: 0, solid: true });
           selected = { type: "object", index: state.objects.length - 1 };
           setMsg("已创建" + rn + "（" + rw.toFixed(1) + "×" + rh.toFixed(1) + "m）");
         } else setMsg("矩形太小（至少 0.8×0.8 米）");
@@ -926,7 +952,7 @@
             cpoly.push([drag.x0 + r * Math.cos(an), drag.y0 + r * Math.sin(an)]);
           }
           state.objects.push({ name: cn, poly: cpoly,
-            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "dot" });
+            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "dot", ang: 0, solid: true });
           selected = { type: "object", index: state.objects.length - 1 };
           setMsg("已创建" + cn + "（半径 " + r.toFixed(1) + "m）");
         } else setMsg("圆形太小（半径至少 0.6 米）");
@@ -959,10 +985,10 @@
       setMsg("车位已闭合（" + d.pts.length + " 顶点）");
     } else if (d.tool === "object") {
       var name = "物体" + (state.objects.length + 1);
-      var o = { name: name, poly: d.pts.slice(), color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch" };
+      var o = { name: name, poly: d.pts.slice(), color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch", ang: 0, solid: true };
       state.objects.push(o);
       selected = { type: "object", index: state.objects.length - 1 };
-      setMsg("物体已创建，可在右侧属性改颜色/纹样/名称");
+      setMsg("物体已创建，可在右侧属性改颜色/纹样/碰撞");
     }
     state.draft = null;
     refreshAll();
@@ -1020,7 +1046,7 @@
       d.className = "li-item" + (selected && selected.type === "object" && selected.index === i ? " sel" : "");
       d.innerHTML = '<span class="dot" style="background:' + (o.color || "#8a93a0") + '"></span>' +
         '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(o.name || ("物体" + (i + 1))) + "</span>" +
-        '<span class="tag">' + o.poly.length + "点</span>";
+        '<span class="tag">' + (o.solid === false ? "装饰" : "碰撞") + "</span>";
       d.addEventListener("click", function () {
         selected = { type: "object", index: i };
         setTool("select");
@@ -1048,6 +1074,8 @@
         row("纹样", '<select id="pPattern">' + PATTERNS.map(function (p) {
           return '<option value="' + p.id + '"' + (o.pattern === p.id ? " selected" : "") + ">" + p.name + "</option>";
         }).join("") + "</select>") +
+        row("朝向", '<input type="number" id="pObjAng" value="' + Math.round((typeof o.ang === "number" ? o.ang : 0) * 180 / Math.PI) + '" step="5"> <span style="color:#8b97a3">°</span>') +
+        row("碰撞", '<label style="display:flex;align-items:center;gap:6px;flex:1"><input type="checkbox" id="pSolid" ' + (o.solid !== false ? "checked" : "") + '><span style="color:#8b97a3;font-size:12px">参与碰撞（否则为装饰）</span></label>') +
         '<div class="prop-note">顶点 ' + o.poly.length + "　中心 " + c.x.toFixed(1) + ", " + c.y.toFixed(1) + "</div>" +
         '<button class="tbtn warn" id="pDelete" style="width:100%">删除该物体</button>';
     } else if (selected.type === "bay" && state.bay) {
@@ -1090,6 +1118,19 @@
     var pPattern = document.getElementById("pPattern");
     if (pPattern) pPattern.addEventListener("change", function () {
       state.objects[selected.index].pattern = this.value; refreshAll();
+    });
+    var pObjAng = document.getElementById("pObjAng");
+    if (pObjAng) pObjAng.addEventListener("change", function () {
+      var v = parseFloat(this.value); if (isNaN(v)) return;
+      var o = state.objects[selected.index];
+      var newAng = v * Math.PI / 180;
+      o.poly = rotatePoly(o.poly, newAng - (typeof o.ang === "number" ? o.ang : 0));
+      o.ang = newAng;
+      refreshAll();
+    });
+    var pSolid = document.getElementById("pSolid");
+    if (pSolid) pSolid.addEventListener("change", function () {
+      state.objects[selected.index].solid = this.checked; refreshAll();
     });
     var pBayAng = document.getElementById("pBayAng");
     if (pBayAng) pBayAng.addEventListener("change", function () {
@@ -1154,21 +1195,22 @@
     };
     reader.readAsText(file);
   }
-  // 兼容旧格式：obstacles/plants → objects
+  // 兼容旧格式：obstacles/plants → objects；ang/solid 透传（旧 obstacles=solid、plants=装饰）
   function migrateObjects(o) {
     var objs = [];
     if (Array.isArray(o.objects)) {
       o.objects.forEach(function (x) {
         if (x && Array.isArray(x.poly) && x.poly.length >= 3) {
-          objs.push({ name: x.name || "物体", poly: x.poly, color: x.color || "#8a93a0", pattern: x.pattern || "hatch" });
+          objs.push({ name: x.name || "物体", poly: x.poly, color: x.color || "#8a93a0", pattern: x.pattern || "hatch",
+            ang: (typeof x.ang === "number") ? x.ang : 0, solid: x.solid !== false });
         }
       });
     }
     if (Array.isArray(o.obstacles)) o.obstacles.forEach(function (p) {
-      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "障碍物", poly: p, color: "#8a93a0", pattern: "hatch" });
+      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "障碍物", poly: p, color: "#8a93a0", pattern: "hatch", ang: 0, solid: true });
     });
     if (Array.isArray(o.plants)) o.plants.forEach(function (p) {
-      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "植物", poly: p, color: "#4caf50", pattern: "dot" });
+      if (Array.isArray(p) && p.length >= 3) objs.push({ name: "植物", poly: p, color: "#4caf50", pattern: "dot", ang: 0, solid: false });
     });
     return objs;
   }
@@ -1203,6 +1245,9 @@
   document.querySelectorAll("[data-tool]").forEach(function (b) {
     b.addEventListener("click", function () { setTool(b.getAttribute("data-tool")); });
   });
+  document.querySelectorAll("[data-shape]").forEach(function (b) {
+    b.addEventListener("click", function () { setShape(b.getAttribute("data-shape")); });
+  });
   document.querySelectorAll("[data-sel]").forEach(function (d) {
     d.addEventListener("click", function () {
       var kind = this.getAttribute("data-sel");
@@ -1227,7 +1272,7 @@
       }
       return;
     }
-    if (tool === "boundary" || tool === "bay" || tool === "object") finishDraft();
+    if (tool === "boundary" || tool === "bay" || (tool === "object" && shape === "poly")) finishDraft();
   });
   cv.addEventListener("contextmenu", function (e) { e.preventDefault(); if (tool === "select") deleteSelected(); else popVertex(); });
   cv.addEventListener("wheel", function (e) {
