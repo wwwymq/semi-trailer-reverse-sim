@@ -238,7 +238,8 @@
   }
   function fitView(cw, ch) {
     var pad = 24;
-    var s = Math.min((cw - 2 * pad) / state.world.w, (ch - 2 * pad) / state.world.h);
+    // 默认比"适应整个世界"放大 1.4 倍：车辆更大、更好编辑，场地略超出视口可平移查看
+    var s = Math.min((cw - 2 * pad) / state.world.w, (ch - 2 * pad) / state.world.h) * 1.4;
     view.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, s));
     view.ox = (cw - state.world.w * view.scale) / 2;
     view.oy = (ch - state.world.h * view.scale) / 2;
