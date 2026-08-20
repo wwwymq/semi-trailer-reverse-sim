@@ -188,6 +188,7 @@
     canvas.width = cw * DPR; canvas.height = ch * DPR;
     canvas.style.width = cw + "px"; canvas.style.height = ch + "px";
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (typeof LEVELS !== "undefined" && LEVELS.length) initCamera();
   }
   window.addEventListener("resize", resize);
   resize();
@@ -319,7 +320,8 @@
       boundary: worldBoundary(WORLD_W, WORLD_H),
       bay: { poly: rectBayPoly(L.bay), ang: L.bay.ang },
       obstacles: L.obs.map(rectObsPoly),
-      plants: []
+      plants: [],
+      viewport: null          // 内置关卡默认显示整个场地
     };
   }
   // 运行时关卡表（多边形格式）；内置关卡转换而来，编辑器导入的自定义关卡会追加其后
@@ -336,7 +338,8 @@
       world: { w: w, h: h }, boundary: bound,
       bay: (o.bay && o.bay.poly && o.bay.poly.length >= 3) ? { poly: o.bay.poly, ang: o.bay.ang || 0 } : null,
       obstacles: Array.isArray(o.obstacles) ? o.obstacles : [],
-      plants: Array.isArray(o.plants) ? o.plants : []
+      plants: Array.isArray(o.plants) ? o.plants : [],
+      viewport: (o.viewport && o.viewport.w > 0 && o.viewport.h > 0) ? o.viewport : null
     };
   }
 
@@ -353,6 +356,7 @@
     // 跟随当前关卡的 world 尺寸（自定义关卡可能不同）
     WORLD_W = LEVELS[curLevel].world.w;
     WORLD_H = LEVELS[curLevel].world.h;
+    initCamera(); // 视口对准关卡初始显示范围
     var s = LEVELS[curLevel].start;
     var jr = function (a, b) { return a + Math.random() * (b - a); };
     state = {
@@ -515,17 +519,44 @@
     return pts;
   }
 
-  // ---------- 坐标变换 ----------
-  var view = { scale: 1, ox: 0, oy: 0 };
-  function computeView() {
+  // ---------- 视口（跟随相机） ----------
+  // cam = 世界坐标中心 + 缩放(px/米)。初始对准关卡 viewport，运行中车靠近视口边缘自动平移。
+  var cam = { x: 20, y: 29, scale: 10 };
+  function initCamera() {
     var pad = 24;
     var sw = cw - pad * 2, sh = ch - pad * 2 - 90; // 给控制区留空间
-    var scale = Math.min(sw / WORLD_W, sh / WORLD_H);
-    view.scale = scale;
-    view.ox = (cw - WORLD_W * scale) / 2;
-    view.oy = (ch - WORLD_H * scale) / 2 - 30;
+    var lvl = LEVELS[curLevel];
+    var vp = lvl && lvl.viewport;
+    var vw, vh, cx, cy;
+    if (vp) { vw = vp.w; vh = vp.h; cx = vp.x + vp.w / 2; cy = vp.y + vp.h / 2; }
+    else { vw = WORLD_W; vh = WORLD_H; cx = WORLD_W / 2; cy = WORLD_H / 2; }
+    cam.scale = Math.max(2, Math.min(sw / vw, sh / vh));
+    cam.x = cx; cam.y = cy;
+    clampCamera();
   }
-  function W2S(x, y) { return { x: view.ox + x * view.scale, y: view.oy + y * view.scale }; }
+  // 视口中心 clamp：尽量留在世界范围内（世界小于视口时居中）
+  function clampCamera() {
+    var halfW = cw / 2 / cam.scale, halfH = ch / 2 / cam.scale;
+    var minX = Math.min(halfW, WORLD_W / 2), maxX = Math.max(WORLD_W - halfW, WORLD_W / 2);
+    var minY = Math.min(halfH, WORLD_H / 2), maxY = Math.max(WORLD_H - halfH, WORLD_H / 2);
+    cam.x = Math.max(minX, Math.min(maxX, cam.x));
+    cam.y = Math.max(minY, Math.min(maxY, cam.y));
+  }
+  // 运行中每帧：关注点(挂车中心)靠近视口边缘时平滑平移跟随
+  function followCamera(dt) {
+    var c = truckCorners();
+    var tx = (c.H.x + c.P2.x) / 2, ty = (c.H.y + c.P2.y) / 2;
+    var sx = cw / 2 + (tx - cam.x) * cam.scale;
+    var sy = ch / 2 + (ty - cam.y) * cam.scale;
+    var mL = cw * 0.32, mR = cw * 0.68, mT = ch * 0.30, mB = ch * 0.70; // 安全区
+    var k = Math.min(1, 8 * dt);   // 平滑系数
+    if (sx > mR) cam.x += ((sx - mR) / cam.scale) * k;
+    else if (sx < mL) cam.x -= ((mL - sx) / cam.scale) * k;
+    if (sy > mB) cam.y += ((sy - mB) / cam.scale) * k;
+    else if (sy < mT) cam.y -= ((mT - sy) / cam.scale) * k;
+    clampCamera();
+  }
+  function W2S(x, y) { return { x: cw / 2 + (x - cam.x) * cam.scale, y: ch / 2 + (y - cam.y) * cam.scale }; }
 
   // ---------- 绘制 ----------
   function polyPathScreen(poly) {
@@ -536,7 +567,6 @@
     ctx.closePath();
   }
   function draw() {
-    computeView();
     ctx.clearRect(0, 0, cw, ch);
     var lvl = LEVELS[curLevel];
     var bound = (lvl.boundary && lvl.boundary.length >= 3)
@@ -616,7 +646,7 @@
     ctx.strokeStyle = isPlant ? "#4caf50" : "#ff8c42"; ctx.lineWidth = 2; ctx.stroke();
     if (isPlant) {
       var cen = centroid(poly); var cs = W2S(cen.x, cen.y);
-      ctx.beginPath(); ctx.arc(cs.x, cs.y, Math.max(6, 1.6 * view.scale), 0, 7);
+      ctx.beginPath(); ctx.arc(cs.x, cs.y, Math.max(6, 1.6 * cam.scale), 0, 7);
       ctx.fillStyle = "rgba(76,175,80,0.55)"; ctx.fill();
       ctx.strokeStyle = "#2e7d32"; ctx.lineWidth = 2; ctx.stroke();
     } else {
@@ -634,7 +664,7 @@
   }
 
   function drawTruck() {
-    var s = state, sc = view.scale;
+    var s = state, sc = cam.scale;
     var c = truckCorners();
     // 挂车
     drawBody(c.trailer, "#dfe4ea", "#9aa3ad", TL.d2, TL.w);
@@ -673,7 +703,7 @@
   }
 
   function drawBody(pts, fill, stroke, L, W) {
-    var sc = view.scale;
+    var sc = cam.scale;
     ctx.beginPath();
     for (var i = 0; i < pts.length; i++) { var p = W2S(pts[i].x, pts[i].y); if (i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); }
     ctx.closePath();
@@ -685,7 +715,7 @@
     var a = W2S(wx, wy);
     ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(ang);
     ctx.fillStyle = "#15191e";
-    var L = len * view.scale, Wd = wid * view.scale;
+    var L = len * cam.scale, Wd = wid * cam.scale;
     ctx.fillRect(-L/2, -Wd/2, L, Wd);
     ctx.restore();
   }
@@ -721,6 +751,7 @@
     if (dt > 0.05) dt = 0.05;
     if (running) {
       step(dt);
+      followCamera(dt);   // 车靠近视口边缘时自动平移跟随
       elapsed = (now - startTime) / 1000;
       if (flash > 0) flash = Math.max(0, flash - dt * 2);
       if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) document.getElementById("hint").style.opacity = 0; }
