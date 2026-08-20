@@ -67,23 +67,24 @@
   .kbd { background:#2a323c; padding:1px 6px; border-radius:4px; font-size:11px; color:#fff; }
 
   @media (max-width: 860px) {
-    /* 面板改为抽屉：固定定位 + 滑入/滑出，工具栏按钮唤出 */
-    #listPanel, #propsPanel {
-      position: fixed; top: 0; bottom: 0; width: 240px; max-width: 78vw; z-index: 25;
+    /* 面板改为抽屉（无遮罩）：列表左侧滑出、属性底部滑出，点画布自动收起 */
+    #listPanel {
+      position: fixed; top: 0; bottom: 0; left: 0; width: 240px; max-width: 78vw; z-index: 25;
       display: block; overflow-y: auto; transition: transform .25s ease;
-      box-shadow: 0 0 24px rgba(0,0,0,.45);
+      transform: translateX(-105%); box-shadow: 0 0 24px rgba(0,0,0,.45);
     }
-    #listPanel { left: 0; transform: translateX(-105%); }
-    #propsPanel { right: 0; transform: translateX(105%); }
     #listPanel.open { transform: translateX(0); }
-    #propsPanel.open { transform: translateX(0); }
+    #propsPanel {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; max-height: 55vh;
+      width: auto; min-width: 0; display: block; overflow-y: auto; transition: transform .25s ease;
+      transform: translateY(105%); border-top: 1px solid #242c36; box-shadow: 0 -6px 24px rgba(0,0,0,.4);
+    }
+    #propsPanel.open { transform: translateY(0); }
     /* 抽屉唤出按钮：固定在顶部工具栏内（不与抽屉/画布干涉） */
     .floatbtn { display: inline-flex; }
-    #panelMask { position: fixed; inset: 0; background: rgba(0,0,0,.38); z-index: 24; display: none; }
-    #panelMask.show { display: block; }
   }
   @media (min-width: 861px) {
-    .floatbtn, #panelMask { display: none; }
+    .floatbtn { display: none; }
   }
 
   /* 导入面板 */
@@ -192,9 +193,6 @@
     <span id="msg"></span>
   </div>
 </div>
-
-<!-- 移动端抽屉遮罩 -->
-<div id="panelMask"></div>
 
 <!-- 导入关卡面板 -->
 <div id="importModal" class="modal hidden">
@@ -838,6 +836,8 @@
 
   function onDown(e) {
     e.preventDefault();
+    // 窄屏：点画布先收起抽屉，再正常处理（选中物体时属性会再次自动弹出）
+    if (isNarrow) { togglePanel("list", false); togglePanel("props", false); }
     var p = evtPos(e);
     lastPointer = p;
     if (e.button === 1 || panning) { drag = { mode: "pan" }; cv.style.cursor = "grabbing"; return; }
@@ -1107,22 +1107,19 @@
     if (m) setTimeout(function () { if (el.textContent === m) el.textContent = ""; }, 3500);
   }
 
-  // ---------- 移动端抽屉侧栏 ----------
+  // ---------- 移动端抽屉侧栏（无遮罩，点画布自动收起）----------
   var isNarrow = window.innerWidth <= 860;
   function togglePanel(which, force) {
     if (!isNarrow) return;
-    var mask = document.getElementById("panelMask");
     var lp = document.getElementById("listPanel"), pp = document.getElementById("propsPanel");
     if (which === "list") {
       var open = (force != null) ? force : !lp.classList.contains("open");
       lp.classList.toggle("open", open);
       pp.classList.remove("open");
-      mask.classList.toggle("show", open);
     } else {
       var open2 = (force != null) ? force : !pp.classList.contains("open");
       pp.classList.toggle("open", open2);
       lp.classList.remove("open");
-      mask.classList.toggle("show", open2);
     }
   }
 
@@ -1572,7 +1569,6 @@
   // 移动端抽屉
   document.getElementById("floatListBtn").addEventListener("click", function () { togglePanel("list"); });
   document.getElementById("floatPropsBtn").addEventListener("click", function () { togglePanel("props"); });
-  document.getElementById("panelMask").addEventListener("click", function () { togglePanel("list", false); togglePanel("props", false); });
   document.getElementById("fileInput").addEventListener("change", function (e) {
     if (e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
     e.target.value = "";
