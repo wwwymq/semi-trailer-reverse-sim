@@ -14,7 +14,7 @@
   #toolbarWrap { position: relative; }
   #toolbarTop { display: none; }
   #toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px;
-    background: #161b21; border-bottom: 1px solid #2a323c; }
+    background: #232c36; border-bottom: 1px solid #34404c; }
   .group { display: flex; gap: 4px; align-items: center; padding: 2px; background: #1d242c; border-radius: 10px; }
   .group .label { font-size: 11px; color: #8b97a3; padding: 0 6px; }
   button, select, input { font-family: inherit; }
@@ -35,7 +35,7 @@
   /* 主区三栏 */
   #main { display: flex; flex: 1; min-height: 0; }
   /* 左：物体列表 */
-  #listPanel { width: 176px; min-width: 176px; background: #141a21; border-right: 1px solid #242c36;
+  #listPanel { width: 176px; min-width: 176px; background: #222b35; border-right: 1px solid #242c36;
     overflow-y: auto; padding: 8px; }
   #listPanel h4 { font-size: 11px; color: #7c8894; margin: 6px 2px; letter-spacing: 1px; }
   .li-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin: 2px 0;
@@ -49,7 +49,7 @@
   #stage { position: relative; flex: 1; min-width: 0; background: #12161b; }
   #cv { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
   /* 右：属性 */
-  #propsPanel { width: 216px; min-width: 216px; background: #141a21; border-left: 1px solid #242c36;
+  #propsPanel { width: 216px; min-width: 216px; background: #222b35; border-left: 1px solid #242c36;
     overflow-y: auto; padding: 10px; }
   #propsPanel h4 { font-size: 11px; color: #7c8894; margin: 4px 2px 8px; letter-spacing: 1px; }
   .prop-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; }
@@ -62,7 +62,7 @@
 
   /* 底部状态 */
   #status { display: flex; gap: 16px; align-items: center; padding: 6px 12px; font-size: 12px;
-    background: #161b21; border-top: 1px solid #2a323c; color: #aab4be; flex-wrap: wrap; }
+    background: #232c36; border-top: 1px solid #34404c; color: #aab4be; flex-wrap: wrap; }
   #status b { color: #ffd24a; font-variant-numeric: tabular-nums; }
   #hint { color: #7fd1ff; }
   #msg { color: #ff8a65; }
@@ -72,7 +72,7 @@
     /* 工具栏折叠抽屉：顶部条常驻，展开时下拉覆盖画布 */
     #toolbarTop {
       display: flex; gap: 8px; align-items: center; padding: 6px 10px;
-      background: #161b21; border-bottom: 1px solid #242c36; position: relative; z-index: 31;
+      background: #232c36; border-bottom: 1px solid #34404c; position: relative; z-index: 31;
     }
     #menuBtn { flex: 1; justify-content: center; }
     #toolbar {
@@ -104,7 +104,7 @@
   /* 抽屉顶部折叠条（仅窄屏显示） */
   .drawer-bar {
     display: none; position: sticky; top: 0; z-index: 2; padding: 8px 12px; text-align: right;
-    background: #1b222c; border-bottom: 1px solid #242c36; cursor: pointer; user-select: none;
+    background: #232c36; border-bottom: 1px solid #34404c; cursor: pointer; user-select: none;
     color: #aab4be; font-size: 13px; font-weight: 700;
   }
   .drawer-bar:active { background: #232c36; }
