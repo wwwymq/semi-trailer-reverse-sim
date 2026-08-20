@@ -4931,6 +4931,19 @@
       setMsg("已写入本地存储并打开游戏");
     }
   }
+  // 保存当前关卡到本地存储（供游戏读取），失败返回 false
+  function saveCurrentLevel() {
+    var lvl = buildLevel();
+    if (!lvl) return false;
+    try { localStorage.setItem("ct_custom_level", JSON.stringify(lvl)); } catch (e) {}
+    return true;
+  }
+  // 保存并返回游戏（返回按钮：先保存再切换，避免新建/修改内容丢失）
+  function saveAndBack() {
+    if (!saveCurrentLevel()) { setMsg("关卡不完整，未保存。可点「✕ 取消」不保存返回"); return; }
+    if (window.semiSwitch) { window.semiSwitch("game", { reloadCustom: true }); }
+    else { setMsg("已保存到本地，请刷新游戏查看"); }
+  }
 
   // ---------- 事件绑定 ----------
   document.querySelectorAll("[data-tool]").forEach(function (b) {
@@ -5058,9 +5071,9 @@
   document.getElementById("expClose").addEventListener("click", closeExportModal);
   document.getElementById("testBtn").addEventListener("click", testInGame);
   var btg = document.getElementById("backToGameBtn");
-  if (btg) btg.addEventListener("click", function(){ if (window.semiSwitch) window.semiSwitch("game", { reloadCustom: true }); });
+  if (btg) btg.addEventListener("click", saveAndBack);
   var btg2 = document.getElementById("backToGameTopBtn");
-  if (btg2) btg2.addEventListener("click", function(){ if (window.semiSwitch) window.semiSwitch("game", { reloadCustom: true }); });
+  if (btg2) btg2.addEventListener("click", saveAndBack);
   var cb = document.getElementById("cancelBtn");
   if (cb) cb.addEventListener("click", function(){ if (window.semiSwitch) window.semiSwitch("game", { cancel: true }); });
   var cb2 = document.getElementById("cancelTopBtn");
