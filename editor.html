@@ -1394,7 +1394,8 @@
     });
     var pColor = document.getElementById("pColor");
     if (pColor) pColor.addEventListener("input", function () {
-      state.objects[selected.index].color = this.value; refreshAll();
+      state.objects[selected.index].color = this.value;
+      draw(); renderList();   // 只刷新画布与列表，不重建面板（否则颜色选择器会被关闭）
     });
     var pPattern = document.getElementById("pPattern");
     if (pPattern) pPattern.addEventListener("change", function () {
