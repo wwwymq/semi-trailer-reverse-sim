@@ -597,7 +597,7 @@
       ctx.fillStyle = "rgba(0,0,0,0.55)";
       var tw = ctx.measureText(o.name).width;
       ctx.fillRect(cs.x - tw/2 - 4, cs.y - 14, tw + 8, 15);
-      ctx.fillStyle = "#fff"; ctx.fillText(o.name + (o.solid === false ? "（装饰）" : ""), cs.x, cs.y - 2);
+      ctx.fillStyle = "#fff"; ctx.fillText((o.label || o.name) + (o.solid === false ? "（装饰）" : ""), cs.x, cs.y - 2);
     }
     ctx.restore();
   }
@@ -1137,7 +1137,7 @@
         } else {
           var rn = "矩形" + (state.objects.length + 1);
           state.objects.push({ name: rn, poly: [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]],
-            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch", ang: 0, solid: true });
+            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch", ang: 0, solid: true, label: "" });
           selected = { type: "object", index: state.objects.length - 1 };
           setMsg("已创建" + rn + "（" + rw.toFixed(1) + "×" + rh.toFixed(1) + "m）");
         }
@@ -1161,7 +1161,7 @@
           } else {
             var cn = "圆形" + (state.objects.length + 1);
             state.objects.push({ name: cn, poly: cpoly,
-              color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "dot", ang: 0, solid: true });
+              color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "dot", ang: 0, solid: true, label: "" });
             selected = { type: "object", index: state.objects.length - 1 };
             setMsg("已创建" + cn + "（半径 " + r.toFixed(1) + "m）");
           }
@@ -1208,7 +1208,7 @@
       setMsg("车位已闭合（" + d.pts.length + " 顶点）");
     } else if (d.tool === "object") {
       var name = "物体" + (state.objects.length + 1);
-      var o = { name: name, poly: d.pts.slice(), color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch", ang: 0, solid: true };
+      var o = { name: name, poly: d.pts.slice(), color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch", ang: 0, solid: true, label: "" };
       state.objects.push(o);
       selected = { type: "object", index: state.objects.length - 1 };
       setMsg("物体已创建，可在右侧属性改颜色/纹样/碰撞");
@@ -1315,6 +1315,7 @@
       if (!o) { body.innerHTML = ""; return; }
       var c = centroid(o.poly);
       h = row("名称", '<input type="text" id="pName" value="' + esc(o.name || "") + '">') +
+        row("标签", '<input type="text" id="pLabel" value="' + esc(o.label || "") + '" placeholder="留空则游戏中不显示文字">') +
         row("颜色", '<input type="color" id="pColor" value="' + (o.color || "#8a93a0") + '">') +
         row("纹样", '<select id="pPattern">' + PATTERNS.map(function (p) {
           return '<option value="' + p.id + '"' + (o.pattern === p.id ? " selected" : "") + ">" + p.name + "</option>";
@@ -1363,6 +1364,10 @@
     var pPattern = document.getElementById("pPattern");
     if (pPattern) pPattern.addEventListener("change", function () {
       state.objects[selected.index].pattern = this.value; refreshAll();
+    });
+    var pLabel = document.getElementById("pLabel");
+    if (pLabel) pLabel.addEventListener("change", function () {
+      state.objects[selected.index].label = this.value; refreshAll();
     });
     var pObjAng = document.getElementById("pObjAng");
     if (pObjAng) pObjAng.addEventListener("change", function () {
@@ -1548,7 +1553,7 @@
       o.objects.forEach(function (x) {
         if (x && Array.isArray(x.poly) && x.poly.length >= 3) {
           objs.push({ name: x.name || "物体", poly: x.poly, color: x.color || "#8a93a0", pattern: x.pattern || "hatch",
-            ang: (typeof x.ang === "number") ? x.ang : 0, solid: x.solid !== false });
+            ang: (typeof x.ang === "number") ? x.ang : 0, solid: x.solid !== false, label: x.label || "" });
         }
       });
     }
