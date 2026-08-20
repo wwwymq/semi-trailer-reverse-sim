@@ -324,6 +324,30 @@
     }
     return inside;
   }
+  // 点是否在旋转矩形(中心+朝向+长宽)内
+  function pointInRotRect(px, py, cx, cy, ang, L, W) {
+    var dx = px - cx, dy = py - cy;
+    var c = Math.cos(-ang), s = Math.sin(-ang);
+    var lx = dx * c - dy * s, ly = dx * s + dy * c;
+    return Math.abs(lx) <= L / 2 && Math.abs(ly) <= W / 2;
+  }
+  // 起点车辆轮廓（车头 OBB + 挂车 OBB，与实际绘制大小重合）
+  function truckHull(st) {
+    var d1x = Math.cos(st.th1), d1y = Math.sin(st.th1);
+    var d2x = Math.cos(st.th2), d2y = Math.sin(st.th2);
+    var Hx = st.x + TR.d1 * d1x, Hy = st.y + TR.d1 * d1y;
+    var P2x = Hx - TL.d2 * d2x, P2y = Hy - TL.d2 * d2y;
+    var fx = st.x + TR.Lf * d1x, fy = st.y + TR.Lf * d1y;
+    return {
+      cab: { cx: (st.x + fx) / 2, cy: (st.y + fy) / 2, ang: st.th1, L: TR.Lf, W: TR.w },
+      trailer: { cx: (Hx + P2x) / 2, cy: (Hy + P2y) / 2, ang: st.th2, L: TL.d2, W: TL.w }
+    };
+  }
+  function pointInTruck(px, py, st) {
+    var h = truckHull(st);
+    return pointInRotRect(px, py, h.cab.cx, h.cab.cy, h.cab.ang, h.cab.L, h.cab.W) ||
+           pointInRotRect(px, py, h.trailer.cx, h.trailer.cy, h.trailer.ang, h.trailer.L, h.trailer.W);
+  }
 
   function draw() {
     var r = cv.getBoundingClientRect();
@@ -675,9 +699,8 @@
         }
       }
     }
-    // 起点（手柄/车头后轴区域）
-    var sp = toScreen(state.start.x, state.start.y);
-    if (Math.hypot(sp.x - lastPointer.x, sp.y - lastPointer.y) < 20) return { type: "start" };
+    // 起点车辆（车头+挂车轮廓，与实际大小重合）
+    if (pointInTruck(w.x, w.y, state.start)) return { type: "start" };
     // viewport 右下角/内部
     if (state.viewport) {
       var vp = state.viewport;
@@ -726,14 +749,13 @@
       return;
     }
     if (tool === "start") {
-      // 命中旋转手柄 → 旋转；命中车头后轴 → 移动；否则放置/移动
+      // 旋转手柄（车头朝向 4m 处）→ 旋转；点中车辆轮廓 → 整体拖动；空白 → 放置起点
       var hs = toScreen(state.start.x + Math.cos(state.start.th1) * 4, state.start.y + Math.sin(state.start.th1) * 4);
-      var ss = toScreen(state.start.x, state.start.y);
       var pr = Math.hypot(p.x - hs.x, p.y - hs.y);
-      var ps = Math.hypot(p.x - ss.x, p.y - ss.y);
+      var inTruck = pointInTruck(w.x, w.y, state.start);
       commit();
       if (pr < 14) { selected = { type: "start" }; beginDrag(p, w, { type: "start", rotate: true }); }
-      else if (ps < 20) { selected = { type: "start" }; beginDrag(p, w, { type: "start", move: true }); }
+      else if (inTruck) { selected = { type: "start" }; beginDrag(p, w, { type: "start", move: true }); }
       else { state.start.x = w.x; state.start.y = w.y; selected = { type: "start" }; beginDrag(p, w, { type: "start", move: true }); }
       refreshAll();
       return;
