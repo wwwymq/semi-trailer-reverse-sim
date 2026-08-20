@@ -887,12 +887,19 @@
     ctx.beginPath(); polyPathScreen(bound);
     ctx.fillStyle = "#51606f"; ctx.fill();
 
-    // 网格（裁剪在边界内）
+    // 网格（裁剪在边界内；范围 = 世界 与 外框包围盒 的并集）
     ctx.save();
     ctx.beginPath(); polyPathScreen(bound); ctx.clip();
     ctx.strokeStyle = "rgba(255,255,255,0.15)"; ctx.lineWidth = 1;
-    for (var gx = 0; gx <= WORLD_W; gx += 5) { var a = W2S(gx,0), b = W2S(gx,WORLD_H); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
-    for (var gy = 0; gy <= WORLD_H; gy += 5) { var c1 = W2S(0,gy), d1 = W2S(WORLD_W,gy); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
+    var gw = (lvl.world && lvl.world.w > 0) ? lvl.world.w : WORLD_W;
+    var gh = (lvl.world && lvl.world.h > 0) ? lvl.world.h : WORLD_H;
+    if (bound && bound.length >= 3) {
+      for (var bk2 = 0; bk2 < bound.length; bk2++) {
+        gw = Math.max(gw, bound[bk2][0]); gh = Math.max(gh, bound[bk2][1]);
+      }
+    }
+    for (var gx = 0; gx <= gw; gx += 5) { var a = W2S(gx,0), b = W2S(gx,gh); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+    for (var gy = 0; gy <= gh; gy += 5) { var c1 = W2S(0,gy), d1 = W2S(gw,gy); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
     ctx.restore();
 
     // 外墙描边
@@ -1669,8 +1676,17 @@
     var g = step * view.scale;
     if (g < 6) return;
     ctx.lineWidth = 1; ctx.strokeStyle = "rgba(120,140,160,0.18)";
-    var x0 = view.ox, x1 = view.ox + state.world.w * view.scale;
-    var y0 = view.oy, y1 = view.oy + state.world.h * view.scale;
+    // 网格范围 = 世界 与 外框包围盒 的并集（外框比世界大时网格自动扩展到外框尺寸）
+    var gx0 = 0, gy0 = 0, gx1 = state.world.w, gy1 = state.world.h;
+    if (state.boundary && state.boundary.length >= 3) {
+      for (var bk = 0; bk < state.boundary.length; bk++) {
+        var bp = state.boundary[bk];
+        gx0 = Math.min(gx0, bp[0]); gy0 = Math.min(gy0, bp[1]);
+        gx1 = Math.max(gx1, bp[0]); gy1 = Math.max(gy1, bp[1]);
+      }
+    }
+    var x0 = view.ox + gx0 * view.scale, x1 = view.ox + gx1 * view.scale;
+    var y0 = view.oy + gy0 * view.scale, y1 = view.oy + gy1 * view.scale;
     ctx.beginPath();
     for (var x = x0; x <= x1 + 0.5; x += g) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
     for (var y = y0; y <= y1 + 0.5; y += g) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }

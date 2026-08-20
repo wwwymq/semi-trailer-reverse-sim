@@ -631,12 +631,19 @@
     ctx.beginPath(); polyPathScreen(bound);
     ctx.fillStyle = "#51606f"; ctx.fill();
 
-    // 网格（裁剪在边界内）
+    // 网格（裁剪在边界内；范围 = 世界 与 外框包围盒 的并集）
     ctx.save();
     ctx.beginPath(); polyPathScreen(bound); ctx.clip();
     ctx.strokeStyle = "rgba(255,255,255,0.15)"; ctx.lineWidth = 1;
-    for (var gx = 0; gx <= WORLD_W; gx += 5) { var a = W2S(gx,0), b = W2S(gx,WORLD_H); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
-    for (var gy = 0; gy <= WORLD_H; gy += 5) { var c1 = W2S(0,gy), d1 = W2S(WORLD_W,gy); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
+    var gw = (lvl.world && lvl.world.w > 0) ? lvl.world.w : WORLD_W;
+    var gh = (lvl.world && lvl.world.h > 0) ? lvl.world.h : WORLD_H;
+    if (bound && bound.length >= 3) {
+      for (var bk2 = 0; bk2 < bound.length; bk2++) {
+        gw = Math.max(gw, bound[bk2][0]); gh = Math.max(gh, bound[bk2][1]);
+      }
+    }
+    for (var gx = 0; gx <= gw; gx += 5) { var a = W2S(gx,0), b = W2S(gx,gh); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+    for (var gy = 0; gy <= gh; gy += 5) { var c1 = W2S(0,gy), d1 = W2S(gw,gy); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
     ctx.restore();
 
     // 外墙描边
