@@ -286,9 +286,9 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-tool]"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-tool") === t);
     });
-    // 形状切换组仅物体工具可见
+    // 形状切换组：外框/车位/物体 工具可用（多边形/矩形/圆形）
     var sg = document.getElementById("shapeGroup");
-    if (sg) sg.style.display = (t === "object") ? "flex" : "none";
+    if (sg) sg.style.display = (t === "object" || t === "boundary" || t === "bay") ? "flex" : "none";
     document.getElementById("stTool").textContent = toolName(t);
     document.getElementById("hint").textContent = toolHint(t);
     refreshAll();
@@ -299,7 +299,7 @@
       b.classList.toggle("on", b.getAttribute("data-shape") === s);
     });
     draftClean();
-    document.getElementById("hint").textContent = toolHint("object");
+    document.getElementById("hint").textContent = toolHint(tool);
     refreshAll();
   }
   function toolName(t) {
@@ -309,8 +309,16 @@
     if (t === "select") return "点击物体拖动移动，拖黄色手柄旋转，Delete 删除，双击物体改名";
     if (t === "start") return "点击放置起点，拖动中心移动、拖黄色手柄旋转（红色车头为前进方向）";
     if (t === "viewport") return "拖出矩形=游戏初始显示范围；选中后可移动/缩放/删除";
-    if (t === "bay") return "沿车位边缘点击连成闭合多边形，双击/Enter 完成";
-    if (t === "boundary") return "沿场地外缘点击连成闭合多边形（卡车须在其内部）";
+    if (t === "bay") {
+      if (shape === "rect") return "按住拖出矩形车位，松开完成（方向自动沿长边）";
+      if (shape === "circle") return "按住从圆心拖出圆形车位，松开完成";
+      return "沿车位边缘点击连成闭合多边形，双击/Enter 完成";
+    }
+    if (t === "boundary") {
+      if (shape === "rect") return "按住拖出矩形外框，松开完成";
+      if (shape === "circle") return "按住从圆心拖出圆形外框，松开完成";
+      return "沿场地外缘点击连成闭合多边形（卡车须在其内部）";
+    }
     if (t === "object") {
       if (shape === "rect") return "按住拖动画出矩形物体，松开完成；右侧可改颜色/纹样/碰撞";
       if (shape === "circle") return "按住从圆心拖出半径画出圆形物体，松开完成";
@@ -820,14 +828,14 @@
       refreshAll();
       return;
     }
-    if (tool === "object" && (shape === "rect" || shape === "circle")) {
+    if ((tool === "object" || tool === "boundary" || tool === "bay") && (shape === "rect" || shape === "circle")) {
       commit();
       drag = { mode: shape === "rect" ? "rectNew" : "circleNew", x0: w.x, y0: w.y, cx: w.x, cy: w.y };
       draw();
       return;
     }
-    // 多边形工具（外框/车位/物体-多边形）：开始或继续绘制
-    if (tool === "boundary" || tool === "bay" || (tool === "object" && shape === "poly")) {
+    // 多边形连点绘制（外框/车位/物体）
+    if ((tool === "object" || tool === "boundary" || tool === "bay") && shape === "poly") {
       if (!state.draft || state.draft.tool !== tool) state.draft = { tool: tool, pts: [] };
       state.draft.pts.push([w.x, w.y]);
       draw();
@@ -935,27 +943,47 @@
       } else if (drag.mode === "rectNew") {
         var rx = Math.min(drag.x0, drag.cx), ry = Math.min(drag.y0, drag.cy);
         var rw = Math.abs(drag.cx - drag.x0), rh = Math.abs(drag.cy - drag.y0);
-        if (rw >= 0.8 && rh >= 0.8) {
+        if (rw < 0.8 || rh < 0.8) { setMsg("形状太小（至少 0.8×0.8 米）"); }
+        else if (tool === "boundary") {
+          state.boundary = [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]];
+          selected = { type: "boundary" };
+          setMsg("已创建矩形外框（" + rw.toFixed(1) + "×" + rh.toFixed(1) + "m）");
+        } else if (tool === "bay") {
+          state.bay = { poly: [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]], ang: guessAngle([[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]]) };
+          selected = { type: "bay" };
+          setMsg("已创建矩形车位（方向自动沿长边）");
+        } else {
           var rn = "矩形" + (state.objects.length + 1);
           state.objects.push({ name: rn, poly: [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]],
             color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch", ang: 0, solid: true });
           selected = { type: "object", index: state.objects.length - 1 };
           setMsg("已创建" + rn + "（" + rw.toFixed(1) + "×" + rh.toFixed(1) + "m）");
-        } else setMsg("矩形太小（至少 0.8×0.8 米）");
+        }
       } else if (drag.mode === "circleNew") {
         var r = Math.hypot(drag.cx - drag.x0, drag.cy - drag.y0);
-        if (r >= 0.6) {
-          var cn = "圆形" + (state.objects.length + 1);
+        if (r < 0.6) { setMsg("圆形太小（半径至少 0.6 米）"); }
+        else {
           var cpoly = [];
           for (var a = 0; a < 32; a++) {
             var an = a / 32 * Math.PI * 2;
             cpoly.push([drag.x0 + r * Math.cos(an), drag.y0 + r * Math.sin(an)]);
           }
-          state.objects.push({ name: cn, poly: cpoly,
-            color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "dot", ang: 0, solid: true });
-          selected = { type: "object", index: state.objects.length - 1 };
-          setMsg("已创建" + cn + "（半径 " + r.toFixed(1) + "m）");
-        } else setMsg("圆形太小（半径至少 0.6 米）");
+          if (tool === "boundary") {
+            state.boundary = cpoly;
+            selected = { type: "boundary" };
+            setMsg("已创建圆形外框（半径 " + r.toFixed(1) + "m）");
+          } else if (tool === "bay") {
+            state.bay = { poly: cpoly, ang: 0 };
+            selected = { type: "bay" };
+            setMsg("已创建圆形车位（朝向默认 0°，可在属性改）");
+          } else {
+            var cn = "圆形" + (state.objects.length + 1);
+            state.objects.push({ name: cn, poly: cpoly,
+              color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "dot", ang: 0, solid: true });
+            selected = { type: "object", index: state.objects.length - 1 };
+            setMsg("已创建" + cn + "（半径 " + r.toFixed(1) + "m）");
+          }
+        }
       }
       drag = null; cv.style.cursor = "crosshair"; refreshAll();
     }
@@ -1272,7 +1300,7 @@
       }
       return;
     }
-    if (tool === "boundary" || tool === "bay" || (tool === "object" && shape === "poly")) finishDraft();
+    if ((tool === "boundary" || tool === "bay" || tool === "object") && shape === "poly") finishDraft();
   });
   cv.addEventListener("contextmenu", function (e) { e.preventDefault(); if (tool === "select") deleteSelected(); else popVertex(); });
   cv.addEventListener("wheel", function (e) {
