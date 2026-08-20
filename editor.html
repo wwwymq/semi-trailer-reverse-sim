@@ -590,14 +590,16 @@
       for (var xx = a.x - bh; xx < b.x; xx += step) { ctx.moveTo(xx, a.y); ctx.lineTo(xx + bh, b.y); }
       ctx.stroke(); ctx.restore();
     }
-    // 名称标签
-    if (view.scale > 7 && o.name) {
+    // 名称/标签文字：字号随缩放自适应，任何级别可见
+    if (o.name || o.label) {
       var cen = centroid(o.poly); var cs = toScreen(cen.x, cen.y);
-      ctx.font = "11px sans-serif"; ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      var tw = ctx.measureText(o.name).width;
-      ctx.fillRect(cs.x - tw/2 - 4, cs.y - 14, tw + 8, 15);
-      ctx.fillStyle = "#fff"; ctx.fillText((o.label || o.name) + (o.solid === false ? "（装饰）" : ""), cs.x, cs.y - 2);
+      var fs = Math.max(10, 0.42 * view.scale);
+      var txt = (o.label || o.name) + (o.solid === false ? "（装饰）" : "");
+      ctx.font = fs + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      var tw = ctx.measureText(txt).width;
+      ctx.fillStyle = "rgba(10,14,18,0.62)";
+      ctx.fillRect(cs.x - tw/2 - 4, cs.y - fs/2 - 3, tw + 8, fs + 6);
+      ctx.fillStyle = "#fff"; ctx.fillText(txt, cs.x, cs.y);
     }
     ctx.restore();
   }

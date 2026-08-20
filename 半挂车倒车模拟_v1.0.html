@@ -741,15 +741,16 @@
       }
       ctx.restore();
     }
-    // 标签文字：label 非空时在物体中心显示
-    if (ob.label && cam.scale > 6) {
+    // 标签文字：label 非空时在物体中心显示（字号随缩放自适应，任何级别可见）
+    if (ob.label) {
       var cen = centroid(poly); var cs = W2S(cen.x, cen.y);
-      ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      var fs = Math.max(10, 0.42 * cam.scale);
+      ctx.font = fs + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       var tw = ctx.measureText(ob.label).width;
       ctx.fillStyle = "rgba(10,14,18,0.62)";
-      ctx.fillRect(cs.x - tw/2 - 5, cs.y - 10, tw + 10, 20);
+      ctx.fillRect(cs.x - tw/2 - 5, cs.y - fs/2 - 4, tw + 10, fs + 8);
       ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.lineWidth = 1;
-      ctx.strokeRect(cs.x - tw/2 - 5, cs.y - 10, tw + 10, 20);
+      ctx.strokeRect(cs.x - tw/2 - 5, cs.y - fs/2 - 4, tw + 10, fs + 8);
       ctx.fillStyle = "#fff"; ctx.fillText(ob.label, cs.x, cs.y);
     }
     ctx.restore();
