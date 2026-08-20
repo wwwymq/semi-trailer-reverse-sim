@@ -480,9 +480,9 @@
       ctx.restore();
       ctx.save();
       ctx.beginPath(); polyPathScreen(state.boundary);
-      ctx.fillStyle = "#1c232b"; ctx.fill();
+      ctx.fillStyle = "#2f3945"; ctx.fill();
       ctx.strokeStyle = "#465566"; ctx.lineWidth = 4; ctx.stroke();
-      ctx.strokeStyle = "#6b7a8c"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = "#8b98a8"; ctx.lineWidth = 2; ctx.stroke();
       ctx.restore();
     } else {
       var b0 = toScreen(0, 0), b1 = toScreen(state.world.w, state.world.h);
@@ -539,7 +539,7 @@
     while (base < 6) { step *= 2; base *= 2; }   // 太密时自动放大步长（1→2→4→8m）
     var g = step * view.scale;
     if (g < 6) return;
-    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(120,140,160,0.10)";
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(120,140,160,0.18)";
     var x0 = view.ox, x1 = view.ox + state.world.w * view.scale;
     var y0 = view.oy, y1 = view.oy + state.world.h * view.scale;
     ctx.beginPath();

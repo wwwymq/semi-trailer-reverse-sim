@@ -619,22 +619,22 @@
     var bound = (lvl.boundary && lvl.boundary.length >= 3)
       ? lvl.boundary : [[0,0],[WORLD_W,0],[WORLD_W,WORLD_H],[0,WORLD_H]];
     // 外部墙（深色铺满）
-    ctx.fillStyle = "#161a1f"; ctx.fillRect(0, 0, cw, ch);
-    // 内部地面
+    ctx.fillStyle = "#12161b"; ctx.fillRect(0, 0, cw, ch);
+    // 内部地面（提亮，与外部形成对比）
     ctx.beginPath(); polyPathScreen(bound);
-    ctx.fillStyle = "#2b2f35"; ctx.fill();
+    ctx.fillStyle = "#3b4652"; ctx.fill();
 
     // 网格（裁剪在边界内）
     ctx.save();
     ctx.beginPath(); polyPathScreen(bound); ctx.clip();
-    ctx.strokeStyle = "rgba(255,255,255,0.04)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(255,255,255,0.15)"; ctx.lineWidth = 1;
     for (var gx = 0; gx <= WORLD_W; gx += 5) { var a = W2S(gx,0), b = W2S(gx,WORLD_H); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
     for (var gy = 0; gy <= WORLD_H; gy += 5) { var c1 = W2S(0,gy), d1 = W2S(WORLD_W,gy); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
     ctx.restore();
 
     // 外墙描边
     ctx.beginPath(); polyPathScreen(bound);
-    ctx.lineWidth = 4; ctx.strokeStyle = "#5a6470"; ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#8b98a8"; ctx.stroke();
 
     // 车位
     drawBay();
