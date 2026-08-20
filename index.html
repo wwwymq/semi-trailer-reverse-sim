@@ -13,15 +13,12 @@
   #game { display: block; width: 100%; height: 100%; touch-action: none; }
 
   /* 左侧：转向控制 */
-  #leftSide {
-    width: 96px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; background: #161b21; border-right: 1px solid #242c36; padding: 10px 6px; z-index: 6;
+  #leftSide, #rightSide {
+    width: 100px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; background: #161b21; padding: 10px 6px; z-index: 6;
   }
-  /* 右侧：前进/倒车（竖排）+ 限速 */
-  #rightSide {
-    width: 108px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; background: #161b21; border-left: 1px solid #242c36; padding: 10px 6px; z-index: 6;
-  }
+  #leftSide { border-right: 1px solid #242c36; }
+  #rightSide { border-left: 1px solid #242c36; }
   .side-label { font-size: 11px; color: #7c8894; letter-spacing: 2px; user-select: none; }
   .btn {
     width: 72px; height: 72px; border-radius: 18px; border: none; color: #fff; font-size: 28px;
@@ -33,12 +30,12 @@
   .btn.fwd { background: rgba(46,204,113,.88); font-size: 17px; font-weight: 800; }
   .btn.rev { background: rgba(255,91,91,.88); font-size: 17px; font-weight: 800; }
 
-  /* 底栏：提示 */
+  /* 底栏：提示 + 限速 */
   #footer {
-    min-height: 36px; display: flex; align-items: center; justify-content: center;
-    background: #161b21; border-top: 1px solid #242c36; z-index: 6;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 6px 14px; background: #161b21; border-top: 1px solid #242c36; z-index: 6; flex-wrap: wrap;
   }
-  .hint { color: #ffd24a; font-size: 13px; text-align: center; padding: 8px 16px; user-select: none; }
+  .hint { color: #ffd24a; font-size: 13px; text-align: center; flex: 1; min-width: 120px; user-select: none; }
 
   /* HUD */
   #hud {
@@ -85,24 +82,24 @@
   .start-btn:active { transform: scale(.98); }
   #winPanel { display: none; }
   .stars { font-size: 30px; color: #ffd24a; text-align: center; margin: 8px 0 4px; letter-spacing: 4px; }
-  /* 限速滑动条（右侧栏内，竖排） */
+  /* 限速滑动条（底栏，水平） */
   #speedBox {
-    display: flex; flex-direction: column; align-items: center; gap: 6px;
-    background: rgba(20,24,30,.55); padding: 10px 6px; border-radius: 12px;
-    color: #cdd6df; font-size: 12px;
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+    background: rgba(20,24,30,.55); padding: 6px 12px; border-radius: 10px;
+    color: #cdd6df; font-size: 13px;
   }
   #speedBox b { color: #ffd24a; font-variant-numeric: tabular-nums; }
-  .sliderWrap { width: 48px; height: 150px; display: flex; align-items: center; justify-content: center; }
+  .sliderWrap { width: 130px; display: flex; align-items: center; }
   #speedSlider {
-    -webkit-appearance: none; appearance: none; width: 150px; height: 8px; transform: rotate(-90deg);
+    -webkit-appearance: none; appearance: none; width: 130px; height: 6px;
     background: linear-gradient(90deg,#ffd24a,#ff9b3d); border-radius: 4px; outline: none; cursor: pointer;
   }
   #speedSlider::-webkit-slider-thumb {
-    -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%;
     background: #fff; border: 3px solid #ff9b3d; box-shadow: 0 2px 6px rgba(0,0,0,.4); cursor: pointer;
   }
   #speedSlider::-moz-range-thumb {
-    width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #ff9b3d; cursor: pointer;
+    width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #ff9b3d; cursor: pointer;
   }
 
   /* 返回 / 重开 并入顶栏右侧，不再绝对定位，避免遮挡状态 */
@@ -114,12 +111,12 @@
   .tbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: rgba(70,80,95,.95); }
 
   @media (max-width: 760px) {
-    #leftSide { width: 72px; }
-    #rightSide { width: 84px; }
+    #leftSide, #rightSide { width: 72px; }
     .btn { width: 56px; height: 56px; font-size: 22px; border-radius: 14px; }
     .btn.fwd, .btn.rev { font-size: 13px; }
-    #speedBox { padding: 6px 4px; }
-    .sliderWrap { height: 110px; width: 40px; }
+    #speedBox { padding: 4px 8px; }
+    .sliderWrap { width: 90px; }
+    #speedSlider { width: 90px; }
     .hud-group { gap: 8px; padding: 4px 8px; font-size: 12px; }
     .tbtn { padding: 6px 10px; font-size: 12px; }
   }
@@ -161,16 +158,16 @@
       <span class="side-label">油门</span>
       <button class="btn fwd" id="bFwd">前进</button>
       <button class="btn rev" id="bRev">倒车</button>
-      <div id="speedBox">
-        <span>限速</span>
-        <div class="sliderWrap"><input type="range" id="speedSlider" min="2" max="12" step="0.5" value="7" /></div>
-        <span><b id="hSpeedLimit">7.0</b> m/s</span>
-      </div>
     </div>
   </div>
 
   <div id="footer">
     <span class="hint" id="hint"></span>
+    <div id="speedBox">
+      <span>限速</span>
+      <div class="sliderWrap"><input type="range" id="speedSlider" min="2" max="12" step="0.5" value="7" /></div>
+      <span><b id="hSpeedLimit">7.0</b> m/s</span>
+    </div>
   </div>
 </div>
 
