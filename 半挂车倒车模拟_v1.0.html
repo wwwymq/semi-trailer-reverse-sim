@@ -182,8 +182,9 @@
       <li>蓝色虚线 = 挂车预测轨迹，帮你预判甩尾</li>
     </ul>
     <button class="start-btn" id="startBtn">开始游戏</button>
-    <div style="margin-top:12px; display:flex; gap:8px; align-items:center;">
+    <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
       <button class="tbtn" id="importBtn" style="flex:1;">📂 导入关卡 JSON</button>
+      <button class="tbtn" id="deleteLevelBtn" style="flex:1;">🗑 删除关卡</button>
       <input type="file" id="fileInput" accept=".json,application/json" style="display:none" />
       <span id="importMsg" style="font-size:12px;color:#7fd1ff;"></span>
     </div>
@@ -194,7 +195,7 @@
     <div class="stars" id="winStars">★★★</div>
     <p id="winStats"></p>
     <button class="start-btn" id="nextBtn" style="background:#2f6df0;color:#fff;margin-top:14px;">下一关</button>
-    <button class="start-btn" id="replayBtn" style="background:#3a4452;color:#fff;margin-top:10px;">重玩本关</button>
+    <button class="start-btn" id="homeBtn" style="background:#3a4452;color:#fff;margin-top:10px;">返回主页</button>
   </div>
 </div>
 
@@ -1004,16 +1005,41 @@
     showHint("按住「倒车」慢慢来，蓝色虚线是挂车轨迹");
   }
   document.getElementById("startBtn").addEventListener("click", startGame);
-  document.getElementById("replayBtn").addEventListener("click", function(){
+  document.getElementById("homeBtn").addEventListener("click", function(){
     document.getElementById("winPanel").style.display = "none";
-    document.getElementById("overlay").classList.add("hidden");
-    resetState(); running = true;
+    document.getElementById("startPanel").style.display = "block";
+    document.getElementById("overlay").classList.remove("hidden");
   });
   document.getElementById("nextBtn").addEventListener("click", function(){
     if (curLevel < LEVELS.length - 1) curLevel++;
     document.getElementById("winPanel").style.display = "none";
     document.getElementById("overlay").classList.add("hidden");
     resetState(); running = true;
+  });
+
+  // 删除导入/自定义关卡（内置 10 关不可删）
+  document.getElementById("deleteLevelBtn").addEventListener("click", function(){
+    var customs = [];
+    for (var i = 10; i < LEVELS.length; i++) customs.push({ idx: i, name: LEVELS[i].name });
+    if (!customs.length) { setImportMsg("没有可删除的导入/自定义关卡"); return; }
+    var list = customs.map(function (c, j) { return (j + 1) + ". " + c.name; }).join("\n");
+    var input = prompt("选择要删除的导入/自定义关卡：\n\n" + list + "\n\n输入序号后确认删除（取消=不删除）", "1");
+    if (input == null) return;
+    var num = parseInt(input, 10);
+    if (isNaN(num) || num < 1 || num > customs.length) { setImportMsg("无效序号"); return; }
+    var del = customs[num - 1];
+    if (!confirm("确认删除关卡「" + del.name + "」？")) return;
+    LEVELS.splice(del.idx, 1);
+    levelSel.innerHTML = "";
+    LEVELS.forEach(function (_, j) { addLevelCard(j); });
+    if (curLevel >= LEVELS.length) curLevel = LEVELS.length - 1;
+    selectLevel(curLevel);
+    try {
+      var arr = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]");
+      arr = arr.filter(function (x) { return x.name !== del.name; });
+      localStorage.setItem("ct_saved_levels", JSON.stringify(arr));
+    } catch (e) {}
+    setImportMsg("已删除关卡：" + del.name);
   });
 
   // 初始
