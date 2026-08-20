@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>半挂车倒车模拟 · 整合版（游戏 + 编辑器）</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0d1114; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #topbar {
+    display: flex; align-items: center; gap: 10px; padding: 8px 14px; height: 52px;
+    background: #3a4453; border-bottom: 1px solid #4a5766; color: #e8edf2; z-index: 10;
+  }
+  #topbar .title { font-size: 15px; font-weight: 800; color: #ffd24a; margin-right: 6px; white-space: nowrap; }
+  .mode-btn {
+    padding: 8px 16px; border: none; border-radius: 10px; background: #4a5766; color: #cdd6df;
+    font-size: 14px; font-weight: 700; cursor: pointer; user-select: none; transition: .15s;
+  }
+  .mode-btn.on { background: #2f6df0; color: #fff; }
+  .mode-btn:active { transform: translateY(1px); }
+  #topbar .hint { margin-left: auto; font-size: 12px; color: #9aa7b4; white-space: nowrap; }
+  #views { position: relative; height: calc(100% - 52px); }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; background: #0d1114; }
+  iframe.hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <span class="title">🚚 半挂车倒车模拟</span>
+  <button class="mode-btn on" id="btnGame">🎮 游戏</button>
+  <button class="mode-btn" id="btnEditor">✏️ 编辑器</button>
+  <span class="hint">游戏与编辑器共用本地关卡，编辑器「▶ 测试」会直接切回游戏</span>
+</div>
+<div id="views">
+  <iframe id="gameFrame" src="半挂车倒车模拟_v1.0.html"></iframe>
+  <iframe id="editorFrame" src="editor.html" class="hidden"></iframe>
+</div>
+<script>
+(function () {
+  "use strict";
+  var gf = document.getElementById("gameFrame");
+  var ef = document.getElementById("editorFrame");
+  function showView(v) {
+    var isGame = v === "game";
+    gf.classList.toggle("hidden", !isGame);
+    ef.classList.toggle("hidden", isGame);
+    document.getElementById("btnGame").classList.toggle("on", isGame);
+    document.getElementById("btnEditor").classList.toggle("on", !isGame);
+    if (isGame) {
+      // 重载游戏，读取编辑器刚写入的 ct_custom_level
+      gf.src = gf.src;
+    }
+  }
+  document.getElementById("btnGame").addEventListener("click", function () { showView("game"); });
+  document.getElementById("btnEditor").addEventListener("click", function () { showView("editor"); });
+  // 编辑器内点「▶ 测试」→ 父窗口收到请求切回游戏并重载
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "semi-game-switch") showView("game");
+  });
+})();
+</script>
+</body>
+</html>
