@@ -465,9 +465,8 @@
   function draw() {
     var r = cv.getBoundingClientRect();
     ctx.clearRect(0, 0, r.width, r.height);
-    ctx.fillStyle = "#12161b";
+    ctx.fillStyle = "#0d1114";
     ctx.fillRect(0, 0, r.width, r.height);
-    drawGrid(r);
 
     // 外框（地面/墙）
     if (state.boundary && state.boundary.length >= 3) {
@@ -475,12 +474,12 @@
       ctx.beginPath();
       ctx.rect(0, 0, r.width, r.height);
       polyPathScreen(state.boundary);
-      ctx.fillStyle = "#12161b";
+      ctx.fillStyle = "#0d1114";
       ctx.fill("evenodd");
       ctx.restore();
       ctx.save();
       ctx.beginPath(); polyPathScreen(state.boundary);
-      ctx.fillStyle = "#3b4652"; ctx.fill();
+      ctx.fillStyle = "#51606f"; ctx.fill();
       ctx.strokeStyle = "#465566"; ctx.lineWidth = 4; ctx.stroke();
       ctx.strokeStyle = "#8b98a8"; ctx.lineWidth = 2; ctx.stroke();
       ctx.restore();
@@ -489,6 +488,8 @@
       ctx.setLineDash([6, 6]); ctx.strokeStyle = "#4a5766"; ctx.lineWidth = 1.5;
       ctx.strokeRect(b0.x, b0.y, b1.x - b0.x, b1.y - b0.y); ctx.setLineDash([]);
     }
+    // 网格（画在场地之上，避免被地面填充覆盖）
+    drawGrid(r);
 
     // 物体（建筑/植物统一）
     state.objects.forEach(function (o, i) { drawObject(o, i); });

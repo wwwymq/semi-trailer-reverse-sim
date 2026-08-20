@@ -619,10 +619,10 @@
     var bound = (lvl.boundary && lvl.boundary.length >= 3)
       ? lvl.boundary : [[0,0],[WORLD_W,0],[WORLD_W,WORLD_H],[0,WORLD_H]];
     // 外部墙（深色铺满）
-    ctx.fillStyle = "#12161b"; ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = "#0d1114"; ctx.fillRect(0, 0, cw, ch);
     // 内部地面（提亮，与外部形成对比）
     ctx.beginPath(); polyPathScreen(bound);
-    ctx.fillStyle = "#3b4652"; ctx.fill();
+    ctx.fillStyle = "#51606f"; ctx.fill();
 
     // 网格（裁剪在边界内）
     ctx.save();
