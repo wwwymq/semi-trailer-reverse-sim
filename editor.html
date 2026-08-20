@@ -357,7 +357,7 @@
     return { select: "选择", boundary: "外框", bay: "车位", object: "物体", viewport: "显示范围", start: "起点" }[t];
   }
   function toolHint(t) {
-    if (t === "select") return "点击物体拖动移动，拖黄色手柄旋转，Delete 删除，双击物体改名";
+    if (t === "select") return "拖动移动，拖黄色圆点旋转，拖右下角方块缩放，Delete 删除，双击改名";
     if (t === "start") return "点击放置起点，拖动中心移动、拖黄色手柄旋转（红色车头为前进方向）";
     if (t === "viewport") return "拖出矩形=游戏初始显示范围；选中后可移动/缩放/删除";
     if (t === "bay") {
@@ -738,6 +738,17 @@
       ctx.moveTo(cs.x, cs.y - 6); ctx.lineTo(cs.x, cs.y + 6);
       ctx.stroke();
     }
+    // 缩放手柄（object/bay）：包围盒右下角小方块
+    if (selected && (selected.type === "object" || selected.type === "bay")) {
+      var spoly = selected.type === "object" ? state.objects[selected.index] : state.bay;
+      if (spoly && spoly.poly) {
+        var bb = bboxOf(spoly.poly);
+        var bs = toScreen(bb.maxx, bb.maxy);
+        ctx.fillStyle = "#7fd1ff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+        ctx.fillRect(bs.x - 6, bs.y - 6, 12, 12);
+        ctx.strokeRect(bs.x - 6, bs.y - 6, 12, 12);
+      }
+    }
     ctx.restore();
   }
   function selInfo() {
@@ -792,6 +803,17 @@
 
   // 命中检测（select 工具）
   function hitTest(w) {
+    // 缩放手柄：包围盒右下角小方块（object/bay）
+    if (selected && (selected.type === "object" || selected.type === "bay")) {
+      var spoly2 = selected.type === "object" ? state.objects[selected.index] : state.bay;
+      if (spoly2 && spoly2.poly) {
+        var bb2 = bboxOf(spoly2.poly);
+        var bs2 = toScreen(bb2.maxx, bb2.maxy);
+        if (Math.hypot(lastPointer.x - bs2.x, lastPointer.y - bs2.y) < 15) {
+          return { type: selected.type, index: selected.index, scale: true };
+        }
+      }
+    }
     // 旋转手柄优先：方向线末端的黄色小圆点（仅 object/bay/start 可旋转）
     if (selected && (selected.type === "object" || selected.type === "bay" || selected.type === "start")) {
       var sinfo = selInfo();
@@ -897,7 +919,18 @@
 
   // 开始拖动（select 工具内）：记录原始数据
   function beginDrag(p, w, hit) {
-    if (hit.type === "start") {
+    if (hit.type === "object" && hit.scale) {
+      var so = state.objects[selected.index];
+      var c3 = centroid(so.poly);
+      var w0 = toWorld(p.x, p.y);
+      drag = { mode: "objScale", index: selected.index, poly: so.poly.slice(), cx: c3.x, cy: c3.y,
+        d0: Math.max(0.01, Math.hypot(w0.x - c3.x, w0.y - c3.y)) };
+    } else if (hit.type === "bay" && hit.scale) {
+      var c4 = centroid(state.bay.poly);
+      var w1 = toWorld(p.x, p.y);
+      drag = { mode: "bayScale", poly: state.bay.poly.slice(), cx: c4.x, cy: c4.y,
+        d0: Math.max(0.01, Math.hypot(w1.x - c4.x, w1.y - c4.y)) };
+    } else if (hit.type === "start") {
       drag = { mode: "startMove", ox: state.start.x, oy: state.start.y, th1: state.start.th1, th2: state.start.th2, wx: w.x, wy: w.y };
       if (hit.rotate) drag.mode = "startRotate";
     } else if (hit.type === "object") {
@@ -958,6 +991,20 @@
         var ang2 = Math.atan2(p.y - cs2.y, p.x - cs2.x) - drag.ang0;
         state.bay.poly = rotatePoly(drag.poly, ang2);
         state.bay.ang = drag.ang + ang2;
+        break;
+      }
+      case "objScale": {
+        var w5 = toWorld(p.x, p.y);
+        var d = Math.max(0.01, Math.hypot(w5.x - drag.cx, w5.y - drag.cy));
+        var f = Math.max(0.1, Math.min(10, d / drag.d0));
+        state.objects[drag.index].poly = scalePoly(drag.poly, drag.cx, drag.cy, f);
+        break;
+      }
+      case "bayScale": {
+        var w6 = toWorld(p.x, p.y);
+        var d2 = Math.max(0.01, Math.hypot(w6.x - drag.cx, w6.y - drag.cy));
+        var f2 = Math.max(0.1, Math.min(10, d2 / drag.d0));
+        state.bay.poly = scalePoly(drag.poly, drag.cx, drag.cy, f2);
         break;
       }
       case "boundaryMove": {
@@ -1049,6 +1096,19 @@
       var dx = q[0] - c.x, dy = q[1] - c.y;
       return [c.x + dx * cos - dy * sin, c.y + dx * sin + dy * cos];
     });
+  }
+  // 多边形围绕中心缩放
+  function scalePoly(poly, cx, cy, f) {
+    return poly.map(function (q) { return [cx + (q[0] - cx) * f, cy + (q[1] - cy) * f]; });
+  }
+  // 轴对齐包围盒
+  function bboxOf(poly) {
+    var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+    poly.forEach(function (q) {
+      minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]);
+      miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]);
+    });
+    return { minx: minx, miny: miny, maxx: maxx, maxy: maxy };
   }
 
   // ---------- 多边形闭合 / 退点 / 删除 ----------
