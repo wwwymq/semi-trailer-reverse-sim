@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>半挂车倒车模拟 · H5</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #11151a; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #game { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; padding: 8px 12px;
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between;
+    color: #e8edf2; font-size: 13px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.6);
+    z-index: 5;
+  }
+  .hud-group { display: flex; gap: 14px; align-items: center; background: rgba(20,24,30,.45); padding: 6px 12px; border-radius: 10px; backdrop-filter: blur(4px); }
+  .hud-item b { color: #ffd24a; font-variant-numeric: tabular-nums; }
+  .gear { font-weight: 800; font-size: 16px; padding: 2px 10px; border-radius: 6px; }
+  .gear.F { background: #2ecc71; color: #04210f; }
+  .gear.R { background: #ff5b5b; color: #2a0000; }
+  .gear.N { background: #555; color: #eee; }
+
+  /* 控制区 */
+  #controls {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    display: flex; justify-content: space-between; align-items: flex-end; z-index: 6; pointer-events: none;
+  }
+  .pad { display: flex; gap: 12px; pointer-events: auto; }
+  .btn {
+    width: 64px; height: 64px; border-radius: 16px; border: none; color: #fff; font-size: 26px;
+    background: rgba(45,52,62,.78); box-shadow: 0 4px 0 rgba(0,0,0,.35); user-select: none;
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px);
+    transition: transform .05s, background .1s; touch-action: none;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: rgba(70,80,95,.9); }
+  .btn.wide { width: 84px; height: 56px; font-size: 15px; font-weight: 700; }
+  .btn.fwd { background: rgba(46,204,113,.8); }
+  .btn.rev { background: rgba(255,91,91,.8); }
+  .btn.util { width: 52px; height: 52px; font-size: 20px; background: rgba(90,100,115,.7); }
+
+  /* 遮罩/弹窗 */
+  #overlay {
+    position: fixed; inset: 0; background: rgba(8,10,14,.82); color: #eef3f8; z-index: 20;
+    display: flex; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(3px);
+  }
+  #overlay.hidden { display: none; }
+  .panel {
+    background: #1b2129; border: 1px solid #2c3540; border-radius: 18px; padding: 22px 20px; max-width: 460px; width: 100%;
+    max-height: calc(100vh - 32px); overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  .panel h1 { font-size: 22px; margin-bottom: 6px; color: #ffd24a; }
+  .panel h2 { font-size: 18px; margin-bottom: 10px; color: #7fd1ff; }
+  .panel p, .panel li { font-size: 14px; line-height: 1.7; color: #cdd6df; }
+  .panel ul { padding-left: 18px; margin: 8px 0; }
+  .panel .kbd { background:#2c3540; padding:1px 7px; border-radius:5px; font-size:12px; color:#fff; }
+  .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; margin: 16px 0; }
+  .lv {
+    text-align: center; padding: 12px 4px; border-radius: 12px; background: #232c36; border: 1px solid #333d49;
+    cursor: pointer; transition: .15s; pointer-events: auto; overflow: hidden;
+  }
+  .lv:hover, .lv.sel { background: #2f6df0; border-color: #2f6df0; }
+  .lv b { display: block; font-size: 16px; }
+  .lv span { font-size: 11px; color: #aab4be; }
+  .lv:hover span, .lv.sel span { color: #dfe7ef; }
+  .start-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 12px; background: #2ecc71; color: #04210f;
+    font-size: 17px; font-weight: 800; cursor: pointer; pointer-events: auto; margin-top: 6px;
+  }
+  .start-btn:active { transform: scale(.98); }
+  #winPanel { display: none; }
+  .stars { font-size: 30px; color: #ffd24a; text-align: center; margin: 8px 0 4px; letter-spacing: 4px; }
+  /* 限速滑动条（右侧垂直） */
+  #speedBox {
+    position: fixed; right: 12px; top: 50%; transform: translateY(-50%); z-index: 8;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: auto;
+    background: rgba(20,24,30,.55); padding: 12px 8px; border-radius: 14px; backdrop-filter: blur(4px);
+    color: #cdd6df; font-size: 13px;
+  }
+  #speedBox b { color: #ffd24a; font-variant-numeric: tabular-nums; }
+  .sliderWrap { width: 56px; height: 200px; display: flex; align-items: center; justify-content: center; }
+  #speedSlider {
+    -webkit-appearance: none; appearance: none; width: 200px; height: 8px; transform: rotate(-90deg);
+    background: linear-gradient(90deg,#ffd24a,#ff9b3d); border-radius: 4px; outline: none; cursor: pointer;
+  }
+  #speedSlider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; border: 3px solid #ff9b3d; box-shadow: 0 2px 6px rgba(0,0,0,.4); cursor: pointer;
+  }
+  #speedSlider::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #ff9b3d; cursor: pointer;
+  }
+  .hint { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 7;
+    background: rgba(20,24,30,.7); color: #ffd24a; padding: 6px 14px; border-radius: 20px; font-size: 13px;
+    opacity: 0; transition: opacity .3s; pointer-events: none; }
+
+  /* 返回 / 重开 并入顶栏右侧，不再绝对定位，避免遮挡状态 */
+  .hud-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .hud-actions { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+  .tbtn { padding: 8px 14px; border: none; border-radius: 10px; color: #e8edf2; font-size: 14px; font-weight: 700;
+    background: rgba(45,52,62,.82); box-shadow: 0 3px 0 rgba(0,0,0,.35); user-select: none; cursor: pointer;
+    backdrop-filter: blur(3px); pointer-events: auto; }
+  .tbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: rgba(70,80,95,.95); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-item">关卡 <b id="hLevel">1</b></div>
+    <div class="hud-item">用时 <b id="hTime">0.0</b>s</div>
+    <div class="hud-item">碰撞 <b id="hHit">0</b></div>
+  </div>
+  <div class="hud-right">
+    <div class="hud-group">
+      <div class="hud-item">档位 <span id="hGear" class="gear N">N</span></div>
+      <div class="hud-item">车速 <b id="hSpeed">0.0</b></div>
+      <div class="hud-item">最佳 <b id="hBest">--</b></div>
+    </div>
+    <div class="hud-actions">
+      <button class="tbtn" id="bBack">← 返回</button>
+      <button class="tbtn" id="bResetTop">↺ 重开</button>
+    </div>
+  </div>
+</div>
+
+<div id="speedBox">
+  <span>限速</span>
+  <div class="sliderWrap"><input type="range" id="speedSlider" min="2" max="12" step="0.5" value="7" /></div>
+  <span><b id="hSpeedLimit">7.0</b> m/s</span>
+</div>
+
+<div class="hint" id="hint"></div>
+
+<div id="controls">
+  <div class="pad">
+    <button class="btn" id="bLeft">⟲</button>
+    <button class="btn" id="bRight">⟳</button>
+  </div>
+  <div class="pad">
+    <button class="btn fwd wide" id="bFwd">前进</button>
+    <button class="btn rev wide" id="bRev">倒车</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="panel" id="startPanel">
+    <h1>🚚 半挂车倒车模拟</h1>
+    <p>把挂车倒进黄色虚线车位。半挂车倒车时挂车会<strong>反向甩尾</strong>——这是最难的地方，慢慢来。</p>
+    <div class="levels" id="levelSel"></div>
+    <ul>
+      <li>电脑：<span class="kbd">← →</span> 转向，<span class="kbd">↑</span> 前进，<span class="kbd">↓</span> 倒车，<span class="kbd">R</span> 重置</li>
+      <li>手机：左下转向，右下前进/倒车</li>
+      <li>蓝色虚线 = 挂车预测轨迹，帮你预判甩尾</li>
+    </ul>
+    <button class="start-btn" id="startBtn">开始游戏</button>
+  </div>
+
+  <div class="panel" id="winPanel">
+    <h2 id="winTitle">🎉 入库成功！</h2>
+    <div class="stars" id="winStars">★★★</div>
+    <p id="winStats"></p>
+    <button class="start-btn" id="nextBtn" style="background:#2f6df0;color:#fff;margin-top:14px;">下一关</button>
+    <button class="start-btn" id="replayBtn" style="background:#3a4452;color:#fff;margin-top:10px;">重玩本关</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- 画布 ----------
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var DPR = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  var cw = 0, ch = 0;
+  function resize() {
+    cw = window.innerWidth; ch = window.innerHeight;
+    canvas.width = cw * DPR; canvas.height = ch * DPR;
+    canvas.style.width = cw + "px"; canvas.style.height = ch + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // ---------- 世界参数（单位：米）----------
+  var WORLD_W = 40, WORLD_H = 58;
+  var TR = {                 // 牵引车（车头）
+    L: 4.0,                  // 轴距（后轴->前轴）
+    d1: 0.7,                 // 后轴 -> 第五轮(牵引销) 距离
+    Lf: 6.0,                 // 车头长度（后轴向前）
+    w: 2.4                   // 车头宽
+  };
+  var TL = {                 // 挂车（车厢）
+    d2: 12.0,                // 牵引销 -> 挂车后轴
+    w: 2.5                   // 挂车宽
+  };
+  var MAX_STEER = 0.60;      // ~34° 更大转向角，甩尾更易打出来
+  var STEER_RATE = 1.25;
+  var RETURN_RATE = 2.3;
+  var ACCEL = 5.0;
+  var FRIC = 6.5;
+  var VMAX_F = 7.0;
+  var VMAX_R = 4.5;
+  var speedLimit = VMAX_F;   // 滑块控制的前进最高速度
+
+  // ---------- 关卡 ----------
+  // bay: {x,y 中心, ang 车位朝向, L 沿车位长, W 沿车位宽}
+  var LEVELS = [
+    // 1 直线入库 —— 竖直车位正下方，无遮挡，纯练手感
+    { name: "1 直线入库", start: { x: 20, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 20, y: 47, ang: -Math.PI/2, L: 18, W: 6 }, obs: [] },
+    // 2 侧方位移 —— 车位左偏，需边退边打方向
+    { name: "2 侧方位移", start: { x: 26, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 13, y: 47, ang: -Math.PI/2, L: 18, W: 6 }, obs: [] },
+    // 3 夹巷偏移 —— 全程 7m 窄夹巷 + 偏右库位，须持续控向居中后并入库
+    { name: "3 夹巷偏移", start: { x: 20, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 21, y: 47, ang: -Math.PI/2, L: 17, W: 5.0 },
+      obs: [ {x:14,y:14,w:3,h:44}, {x:24,y:14,w:3,h:44} ] },
+    // 4 锥桶门 —— 倒车途中需穿过锥桶门
+    { name: "4 锥桶门", start: { x: 20, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 20, y: 47, ang: -Math.PI/2, L: 18, W: 6 },
+      obs: [ {x:15.6,y:30.4,w:1.2,h:1.2}, {x:23.2,y:30.4,w:1.2,h:1.2} ] },
+    // 5 偏位避障 —— 右侧长挡墙，须向左绕开再入左库
+    { name: "5 偏位避障", start: { x: 27, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 13, y: 47, ang: -Math.PI/2, L: 17, W: 5.6 },
+      obs: [ {x:21,y:20,w:2.5,h:30} ] },
+    // 6 直角靠台(左) —— 开阔处 90° 甩尾进左横库（加宽容差，易甩入）
+    { name: "6 直角靠台(左)", start: { x: 30, y: 11, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 14, y: 46, ang: 0, L: 18, W: 6.5 }, obs: [] },
+    // 7 直角靠台(右) —— 镜像，进右侧横库
+    { name: "7 直角靠台(右)", start: { x: 10, y: 11, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 26, y: 46, ang: 0, L: 18, W: 6.5 }, obs: [] },
+    // 8 靠台锥桶门 —— 先穿锥桶门再 90° 靠台
+    { name: "8 靠台锥桶门", start: { x: 30, y: 11, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 13, y: 46, ang: 0, L: 17, W: 6.5 },
+      obs: [ {x:18,y:33,w:1.3,h:1.3}, {x:25,y:33,w:1.3,h:1.3} ] },
+    // 9 Z形绕行 —— 上左墙+下右墙夹出宽中带，竖车可平移通过
+    { name: "9 Z形绕行", start: { x: 30, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 13, y: 47, ang: -Math.PI/2, L: 17, W: 5.6 },
+      obs: [ {x:0,y:16,w:18,h:3}, {x:22,y:39,w:18,h:3} ] },
+    // 10 紧库靠台 —— 在已验证可解的"右靠台"几何上收紧：窄库 + 库口双锥门（最难关）
+    { name: "10 紧库靠台", start: { x: 10, y: 11, th1: -Math.PI/2, th2: -Math.PI/2 },
+      bay: { x: 26, y: 46, ang: 0, L: 16, W: 5.4 },
+      obs: [ {x:22,y:41,w:1.3,h:1.3}, {x:30,y:41,w:1.3,h:1.3} ] }
+  ];
+
+  // ---------- 状态 ----------
+  var state = null;
+  var curLevel = 0;
+  var input = { left: false, right: false, fwd: false, rev: false };
+  var running = false;
+  var startTime = 0, elapsed = 0, hits = 0, inCollision = false;
+  var flash = 0;
+  var hintTimer = 0;
+
+  function resetState() {
+    var s = LEVELS[curLevel].start;
+    var jr = function (a, b) { return a + Math.random() * (b - a); };
+    state = {
+      x: s.x + jr(-0.8, 0.8),
+      y: s.y + jr(-0.8, 0.8),
+      th1: s.th1 + jr(-0.05, 0.05),
+      th2: s.th2 + jr(-0.05, 0.05),
+      v: 0, steer: 0
+    };
+    hits = 0; inCollision = false; elapsed = 0; flash = 0;
+    startTime = performance.now();
+  }
+
+  // ---------- 运动学 ----------
+  function step(dt) {
+    // 转向输入
+    if (input.left && !input.right) state.steer -= STEER_RATE * dt;
+    else if (input.right && !input.left) state.steer += STEER_RATE * dt;
+    else {
+      if (state.steer > 0) state.steer = Math.max(0, state.steer - RETURN_RATE * dt);
+      else if (state.steer < 0) state.steer = Math.min(0, state.steer + RETURN_RATE * dt);
+    }
+    if (state.steer > MAX_STEER) state.steer = MAX_STEER;
+    if (state.steer < -MAX_STEER) state.steer = -MAX_STEER;
+
+    // 油门
+    var thr = (input.fwd ? 1 : 0) - (input.rev ? 1 : 0);
+    if (thr > 0) state.v = Math.min(VMAX_F, state.v + ACCEL * dt);
+    else if (thr < 0) state.v = Math.max(-VMAX_R, state.v - ACCEL * dt);
+    else {
+      if (state.v > 0) state.v = Math.max(0, state.v - FRIC * dt);
+      else if (state.v < 0) state.v = Math.min(0, state.v + FRIC * dt);
+    }
+    // 限速夹紧（滑块实时生效）
+    if (state.v > VMAX_F) state.v = VMAX_F;
+    else if (state.v < -VMAX_R) state.v = -VMAX_R;
+
+    // 保存上一帧用于碰撞回退
+    var prev = { x: state.x, y: state.y, th1: state.th1, th2: state.th2, v: state.v };
+
+    // 牵引车运动学
+    var th1dot = (state.v / TR.L) * Math.tan(state.steer);
+    // 牵引销速度
+    var Hx = state.v * Math.cos(state.th1) - TR.d1 * th1dot * Math.sin(state.th1);
+    var Hy = state.v * Math.sin(state.th1) + TR.d1 * th1dot * Math.cos(state.th1);
+    // 挂车摆角速率
+    var th2dot = (Hx * (-Math.sin(state.th2)) + Hy * (Math.cos(state.th2))) / TL.d2;
+
+    state.x += state.v * Math.cos(state.th1) * dt;
+    state.y += state.v * Math.sin(state.th1) * dt;
+    state.th1 += th1dot * dt;
+    state.th2 += th2dot * dt;
+
+    // 碰撞检测（车头 + 挂车 两组 OBB 角点 vs 世界边界 + AABB 障碍）
+    var col = checkCollision();
+    if (col) {
+      state.x = prev.x; state.y = prev.y; state.th1 = prev.th1; state.th2 = prev.th2;
+      state.v = 0;
+      if (!inCollision) { hits++; inCollision = true; flash = 1; showHint("💥 撞了！挂车已停"); }
+    } else {
+      inCollision = false;
+    }
+
+    if (state.v === 0 && thr === 0) state.steer *= 0.999; // 细微归零
+  }
+
+  function truckCorners() {
+    var s = state;
+    var fx = s.x + TR.Lf * Math.cos(s.th1);
+    var fy = s.y + TR.Lf * Math.sin(s.th1);
+    var cx = (s.x + fx) / 2, cy = (s.y + fy) / 2; // 车头中心
+    var cab = corners(cx, cy, s.th1, TR.Lf, TR.w);
+    // 挂车
+    var Hx = s.x + TR.d1 * Math.cos(s.th1), Hy = s.y + TR.d1 * Math.sin(s.th1);
+    var P2x = Hx - TL.d2 * Math.cos(s.th2), P2y = Hy - TL.d2 * Math.sin(s.th2);
+    var tcx = (Hx + P2x) / 2, tcy = (Hy + P2y) / 2;
+    var trailer = corners(tcx, tcy, s.th2, TL.d2, TL.w);
+    return { cab: cab, trailer: trailer, H: { x: Hx, y: Hy }, P2: { x: P2x, y: P2y } };
+  }
+
+  function corners(cx, cy, ang, L, W) {
+    var hl = L / 2, hw = W / 2, c = Math.cos(ang), s = Math.sin(ang);
+    var pts = [[-hl,-hw],[hl,-hw],[hl,hw],[-hl,hw]];
+    return pts.map(function (p) {
+      return { x: cx + p[0]*c - p[1]*s, y: cy + p[0]*s + p[1]*c };
+    });
+  }
+
+  function pointInRect(px, py, cx, cy, ang, L, W) {
+    var dx = px - cx, dy = py - cy, c = Math.cos(-ang), s = Math.sin(-ang);
+    var lx = dx * c - dy * s, ly = dx * s + dy * c;
+    return Math.abs(lx) <= L / 2 && Math.abs(ly) <= W / 2;
+  }
+  function pointInAABB(px, py, o) {
+    return px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h;
+  }
+
+  function checkCollision() {
+    var c = truckCorners();
+    var rects = [
+      { cx: (state.x + (state.x + TR.Lf*Math.cos(state.th1)))/2,
+        cy: (state.y + (state.y + TR.Lf*Math.sin(state.th1)))/2,
+        ang: state.th1, L: TR.Lf, W: TR.w },
+      (function(){ var cc=c.trailer; var tcx=(c.H.x+c.P2.x)/2, tcy=(c.H.y+c.P2.y)/2;
+        return { cx: tcx, cy: tcy, ang: state.th2, L: TL.d2, W: TL.w }; })()
+    ];
+    // 世界边界
+    var allCorners = c.cab.concat(c.trailer);
+    for (var i = 0; i < allCorners.length; i++) {
+      var p = allCorners[i];
+      if (p.x < 0.2 || p.x > WORLD_W - 0.2 || p.y < 0.2 || p.y > WORLD_H - 0.2) return true;
+    }
+    // 障碍：车角在障碍内，或障碍角在车内
+    var lvl = LEVELS[curLevel];
+    for (var o = 0; o < lvl.obs.length; o++) {
+      var ob = lvl.obs[o];
+      for (var k = 0; k < allCorners.length; k++) if (pointInAABB(allCorners[k].x, allCorners[k].y, ob)) return true;
+      var oc = corners(ob.x + ob.w/2, ob.y + ob.h/2, 0, ob.w, ob.h);
+      for (var r = 0; r < rects.length; r++) {
+        for (var q = 0; q < 4; q++) if (pointInRect(oc[q].x, oc[q].y, rects[r].cx, rects[r].cy, rects[r].ang, rects[r].L, rects[r].W)) return true;
+      }
+    }
+    return false;
+  }
+
+  // ---------- 胜利判定 ----------
+  function checkWin() {
+    var c = truckCorners();
+    var bay = LEVELS[curLevel].bay;
+    // 挂车中心在车位内
+    var tcx = (c.H.x + c.P2.x) / 2, tcy = (c.H.y + c.P2.y) / 2;
+    var dx = tcx - bay.x, dy = tcy - bay.y;
+    var c2 = Math.cos(-bay.ang), s2 = Math.sin(-bay.ang);
+    var lx = dx * c2 - dy * s2, ly = dx * s2 + dy * c2;
+    if (Math.abs(lx) > bay.L / 2 - 0.3) return false;
+    if (Math.abs(ly) > bay.W / 2 - 0.2) return false;
+    // 朝向对齐
+    var da = Math.abs(angleNorm(state.th2 - bay.ang));
+    if (da > 0.30) return false; // ~17°
+    // 速度低
+    if (Math.abs(state.v) > 0.7) return false;
+    // 车头与挂车尾部在车位中心两侧（确认是倒进来的，而非开进去的）
+    var fx = state.x + TR.Lf/2 * Math.cos(state.th1), fy = state.y + TR.Lf/2 * Math.sin(state.th1);
+    var clx = (fx - bay.x) * c2 - (fy - bay.y) * s2;
+    var plx = (c.P2.x - bay.x) * c2 - (c.P2.y - bay.y) * s2;
+    if (clx * plx >= 0) return false;
+    return true;
+  }
+
+  function angleNorm(a) { while (a > Math.PI) a -= 2*Math.PI; while (a < -Math.PI) a += 2*Math.PI; return a; }
+
+  // ---------- 轨迹预测 ----------
+  function predict() {
+    var sim = { x: state.x, y: state.y, th1: state.th1, th2: state.th2, v: state.v, steer: state.steer };
+    var vAssumed = Math.abs(sim.v) > 0.6 ? sim.v : -2.6; // 默认预测倒车
+    var pts = [];
+    for (var i = 0; i < 90; i++) {
+      var dt = 0.04;
+      var th1dot = (vAssumed / TR.L) * Math.tan(sim.steer);
+      var Hx = vAssumed * Math.cos(sim.th1) - TR.d1 * th1dot * Math.sin(sim.th1);
+      var Hy = vAssumed * Math.sin(sim.th1) + TR.d1 * th1dot * Math.cos(sim.th1);
+      var th2dot = (Hx * (-Math.sin(sim.th2)) + Hy * (Math.cos(sim.th2))) / TL.d2;
+      sim.x += vAssumed * Math.cos(sim.th1) * dt;
+      sim.y += vAssumed * Math.sin(sim.th1) * dt;
+      sim.th1 += th1dot * dt;
+      sim.th2 += th2dot * dt;
+      var Hx2 = sim.x + TR.d1 * Math.cos(sim.th1), Hy2 = sim.y + TR.d1 * Math.sin(sim.th1);
+      var P2x = Hx2 - TL.d2 * Math.cos(sim.th2), P2y = Hy2 - TL.d2 * Math.sin(sim.th2);
+      pts.push({ x: P2x, y: P2y });
+    }
+    return pts;
+  }
+
+  // ---------- 坐标变换 ----------
+  var view = { scale: 1, ox: 0, oy: 0 };
+  function computeView() {
+    var pad = 24;
+    var sw = cw - pad * 2, sh = ch - pad * 2 - 90; // 给控制区留空间
+    var scale = Math.min(sw / WORLD_W, sh / WORLD_H);
+    view.scale = scale;
+    view.ox = (cw - WORLD_W * scale) / 2;
+    view.oy = (ch - WORLD_H * scale) / 2 - 30;
+  }
+  function W2S(x, y) { return { x: view.ox + x * view.scale, y: view.oy + y * view.scale }; }
+
+  // ---------- 绘制 ----------
+  function draw() {
+    computeView();
+    ctx.clearRect(0, 0, cw, ch);
+    // 地面
+    var o = W2S(0, 0), e = W2S(WORLD_W, WORLD_H);
+    ctx.fillStyle = "#2b2f35";
+    ctx.fillRect(o.x, o.y, e.x - o.x, e.y - o.y);
+
+    // 网格
+    ctx.strokeStyle = "rgba(255,255,255,0.04)"; ctx.lineWidth = 1;
+    for (var gx = 0; gx <= WORLD_W; gx += 5) { var a = W2S(gx,0), b = W2S(gx,WORLD_H); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+    for (var gy = 0; gy <= WORLD_H; gy += 5) { var c1 = W2S(0,gy), d1 = W2S(WORLD_W,gy); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
+
+    // 墙
+    ctx.lineWidth = 4; ctx.strokeStyle = "#5a6470";
+    ctx.strokeRect(o.x, o.y, e.x - o.x, e.y - o.y);
+
+    // 车位
+    drawBay();
+    // 障碍
+    var lvl = LEVELS[curLevel];
+    for (var i = 0; i < lvl.obs.length; i++) drawObstacle(lvl.obs[i]);
+
+    // 预测轨迹
+    var pts = predict();
+    ctx.strokeStyle = "rgba(90,200,255,0.85)"; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    for (var p = 0; p < pts.length; p++) { var sp = W2S(pts[p].x, pts[p].y); if (p===0) ctx.moveTo(sp.x,sp.y); else ctx.lineTo(sp.x,sp.y); }
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // 卡车
+    drawTruck();
+
+    // 碰撞闪红
+    if (flash > 0) {
+      ctx.fillStyle = "rgba(255,60,60," + (flash * 0.25) + ")";
+      ctx.fillRect(0, 0, cw, ch);
+    }
+  }
+
+  function drawBay() {
+    var bay = LEVELS[curLevel].bay;
+    var c = W2S(bay.x, bay.y);
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(bay.ang);
+    var L = bay.L * view.scale, W = bay.W * view.scale;
+    // 填充
+    ctx.fillStyle = "rgba(255,210,74,0.10)";
+    ctx.fillRect(-L/2, -W/2, L, W);
+    // 虚线边框
+    ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    ctx.strokeRect(-L/2, -W/2, L, W);
+    ctx.setLineDash([]);
+    // 开口箭头提示
+    ctx.fillStyle = "#ffd24a"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+    ctx.restore();
+    // 中心标记
+    ctx.fillStyle = "rgba(255,210,74,0.5)";
+    var gc = W2S(bay.x, bay.y);
+    ctx.beginPath(); ctx.arc(gc.x, gc.y, 4, 0, 7); ctx.fill();
+  }
+
+  function drawObstacle(o) {
+    var a = W2S(o.x, o.y), b = W2S(o.x + o.w, o.y + o.h);
+    ctx.fillStyle = "#3a4250";
+    ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    ctx.strokeStyle = "#ff8c42"; ctx.lineWidth = 2;
+    ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    // 斜纹（裁剪在框内）
+    ctx.save();
+    ctx.beginPath(); ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.clip();
+    ctx.strokeStyle = "rgba(255,140,66,0.30)"; ctx.lineWidth = 3;
+    var bw = b.x - a.x, bh = b.y - a.y;
+    for (var xx = a.x - bh; xx < b.x; xx += 12) {
+      ctx.beginPath(); ctx.moveTo(xx, a.y); ctx.lineTo(xx + bh, a.y + bh); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTruck() {
+    var s = state, sc = view.scale;
+    var c = truckCorners();
+    // 挂车
+    drawBody(c.trailer, "#dfe4ea", "#9aa3ad", TL.d2, TL.w);
+    // 牵引车头
+    var fx = s.x + TR.Lf * Math.cos(s.th1), fy = s.y + TR.Lf * Math.sin(s.th1);
+    var cab = corners((s.x+fx)/2, (s.y+fy)/2, s.th1, TR.Lf, TR.w);
+    drawBody(cab, "#e23b3b", "#9c1f1f", TR.Lf, TR.w);
+    // 第五轮连接
+    var hS = W2S(c.H.x, c.H.y);
+    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS.x, hS.y, 4, 0, 7); ctx.fill();
+    // 车头车轮：可视轴距 = 物理轴距 L，轮心均在车厢内
+    var halfW1 = TR.w / 2 - 0.05;
+    // 前桥(转向)：阿克曼几何——左右轮各有独立主销，各自绕自身转轴转动，内轮转角更大
+    var axX = s.x + (TR.Lf - 1.3) * Math.cos(s.th1), axY = s.y + (TR.Lf - 1.3) * Math.sin(s.th1);
+    var px1 = -Math.sin(s.th1), py1 = Math.cos(s.th1);
+    var lWX = axX + px1 * halfW1, lWY = axY + py1 * halfW1;   // 左轮主销
+    var rWX = axX - px1 * halfW1, rWY = axY - py1 * halfW1;   // 右轮主销
+    var aL = s.th1, aR = s.th1;
+    if (Math.abs(s.steer) > 1e-3) {
+      // 轮子滚动方向应垂直于「轮心->瞬心」半径，等价于阿克曼转角公式
+      var Rmag = TR.L / Math.tan(Math.abs(s.steer));           // 后轴中心 -> 瞬心半径
+      if (Rmag < halfW1 + 0.5) Rmag = halfW1 + 0.5;            // 防护
+      var dIn = Math.atan(TR.L / (Rmag - halfW1));             // 内侧轮转角
+      var dOut = Math.atan(TR.L / (Rmag + halfW1));            // 外侧轮转角
+      if (s.steer > 0) { aL = s.th1 + dIn; aR = s.th1 + dOut; }   // steer>0 时 +perp 侧为内侧
+      else { aL = s.th1 - dOut; aR = s.th1 - dIn; }               // steer<0 时 -perp 侧为内侧
+    }
+    drawWheel(lWX, lWY, aL, 0.9, 0.45);
+    drawWheel(rWX, rWY, aR, 0.9, 0.45);
+    // 后桥(不转向)
+    drawAxle(s.x + 0.7 * Math.cos(s.th1), s.y + 0.7 * Math.sin(s.th1), s.th1, halfW1, 0.9, 0.45);
+    // 挂车车轮：双后桥（均位于尾端内侧，不超出车厢）
+    var halfW2 = TL.w / 2 - 0.05;
+    drawAxle(c.P2.x + 0.8 * Math.cos(s.th2), c.P2.y + 0.8 * Math.sin(s.th2), s.th2, halfW2, 0.9, 0.45);
+    drawAxle(c.P2.x + 2.1 * Math.cos(s.th2), c.P2.y + 2.1 * Math.sin(s.th2), s.th2, halfW2, 0.9, 0.45);
+  }
+
+  function drawBody(pts, fill, stroke, L, W) {
+    var sc = view.scale;
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) { var p = W2S(pts[i].x, pts[i].y); if (i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); }
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = stroke; ctx.stroke();
+  }
+
+  function drawWheel(wx, wy, ang, len, wid) {
+    var a = W2S(wx, wy);
+    ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(ang);
+    ctx.fillStyle = "#15191e";
+    var L = len * view.scale, Wd = wid * view.scale;
+    ctx.fillRect(-L/2, -Wd/2, L, Wd);
+    ctx.restore();
+  }
+  function drawAxle(cx, cy, ang, halfW, wlen, wwid) {
+    var px = -Math.sin(ang), py = Math.cos(ang);
+    drawWheel(cx + px * halfW, cy + py * halfW, ang, wlen, wwid);
+    drawWheel(cx - px * halfW, cy - py * halfW, ang, wlen, wwid);
+  }
+
+  // ---------- HUD ----------
+  function updateHUD() {
+    document.getElementById("hLevel").textContent = (curLevel + 1);
+    document.getElementById("hTime").textContent = elapsed.toFixed(1);
+    document.getElementById("hHit").textContent = hits;
+    document.getElementById("hSpeed").textContent = Math.abs(state.v).toFixed(1);
+    var g = document.getElementById("hGear");
+    if (state.v > 0.15) { g.textContent = "F"; g.className = "gear F"; }
+    else if (state.v < -0.15) { g.textContent = "R"; g.className = "gear R"; }
+    else { g.textContent = "N"; g.className = "gear N"; }
+    var best = getBest(curLevel);
+    document.getElementById("hBest").textContent = best ? best.toFixed(1) + "s" : "--";
+  }
+  function showHint(t) { var h = document.getElementById("hint"); h.textContent = t; h.style.opacity = 1; hintTimer = 1.6; }
+
+  // ---------- 最佳成绩 ----------
+  function getBest(lv) { try { var v = localStorage.getItem("semi_best_" + lv); return v ? parseFloat(v) : 0; } catch(e){ return 0; } }
+  function setBest(lv, t) { try { var b = getBest(lv); if (!b || t < b) localStorage.setItem("semi_best_" + lv, t.toFixed(1)); } catch(e){} }
+
+  // ---------- 主循环 ----------
+  var last = performance.now();
+  function loop(now) {
+    var dt = (now - last) / 1000; last = now;
+    if (dt > 0.05) dt = 0.05;
+    if (running) {
+      step(dt);
+      elapsed = (now - startTime) / 1000;
+      if (flash > 0) flash = Math.max(0, flash - dt * 2);
+      if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) document.getElementById("hint").style.opacity = 0; }
+      if (checkWin()) win();
+      updateHUD();
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function win() {
+    running = false;
+    setBest(curLevel, elapsed);
+    var stars = 3;
+    if (hits > 0) stars = 2;
+    if (hits > 2 || elapsed > 60) stars = 1;
+    if (hits > 5) stars = 0;
+    document.getElementById("winStars").textContent = stars > 0 ? "★".repeat(stars) + "☆".repeat(3 - stars) : "未达标";
+    document.getElementById("winStats").innerHTML =
+      "关卡：" + LEVELS[curLevel].name + "<br>用时：" + elapsed.toFixed(1) + " 秒<br>碰撞次数：" + hits + " 次";
+    document.getElementById("winTitle").textContent = stars > 0 ? "🎉 入库成功！" : "😅 入库了，但磕碰较多";
+    document.getElementById("nextBtn").style.display = (curLevel < LEVELS.length - 1) ? "block" : "none";
+    document.getElementById("winPanel").style.display = "block";
+    document.getElementById("startPanel").style.display = "none";
+    document.getElementById("overlay").classList.remove("hidden");
+    beep();
+  }
+
+  function beep() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var ac = new AC();
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = 660; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination);
+      o.start(); setTimeout(function(){ o.stop(); }, 180);
+    } catch (e) {}
+  }
+
+  // ---------- 输入 ----------
+  function bindBtn(id, key) {
+    var el = document.getElementById(id);
+    var on = function(e){ e.preventDefault(); input[key] = true; };
+    var off = function(e){ e.preventDefault(); input[key] = false; };
+    el.addEventListener("touchstart", on, {passive:false});
+    el.addEventListener("touchend", off, {passive:false});
+    el.addEventListener("touchcancel", off, {passive:false});
+    el.addEventListener("mousedown", on);
+    window.addEventListener("mouseup", off);
+  }
+  bindBtn("bLeft", "left"); bindBtn("bRight", "right"); bindBtn("bFwd", "fwd"); bindBtn("bRev", "rev");
+
+  window.addEventListener("keydown", function(e){
+    if (e.repeat) return;
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") input.left = true;
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") input.right = true;
+    if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") input.fwd = true;
+    if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") input.rev = true;
+    if (e.key === "r" || e.key === "R") { if (running) resetState(); }
+    if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].indexOf(e.key) >= 0) e.preventDefault();
+  });
+  window.addEventListener("keyup", function(e){
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") input.left = false;
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") input.right = false;
+    if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") input.fwd = false;
+    if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") input.rev = false;
+  });
+
+  document.getElementById("bResetTop").addEventListener("click", function(){ if (running) resetState(); });
+
+  // 限速滑动条：实时控制最高速度（倒车限速 = 前进的 65%）
+  var speedSlider = document.getElementById("speedSlider");
+  var hSpeedLimit = document.getElementById("hSpeedLimit");
+  function applySpeed() {
+    speedLimit = parseFloat(speedSlider.value);
+    VMAX_F = speedLimit;
+    VMAX_R = speedLimit * 0.65;
+    hSpeedLimit.textContent = speedLimit.toFixed(1);
+  }
+  speedSlider.addEventListener("input", applySpeed);
+  // 防止滑条聚焦时方向键调整滑条值，避免与转向/油门按键冲突（事件仍冒泡给游戏）
+  speedSlider.addEventListener("keydown", function(e){ e.preventDefault(); });
+  applySpeed();
+  document.getElementById("bBack").addEventListener("click", function(){
+    running = false;
+    document.getElementById("winPanel").style.display = "none";
+    document.getElementById("startPanel").style.display = "block";
+    document.getElementById("overlay").classList.remove("hidden");
+  });
+
+  // 关卡选择
+  var levelSel = document.getElementById("levelSel");
+  LEVELS.forEach(function(lv, i){
+    var d = document.createElement("div");
+    d.className = "lv" + (i === 0 ? " sel" : "");
+    d.innerHTML = "<b>" + (i+1) + "</b><span>" + lv.name + "</span>";
+    d.addEventListener("click", function(){
+      curLevel = i;
+      Array.prototype.forEach.call(levelSel.children, function(c){ c.classList.remove("sel"); });
+      d.classList.add("sel");
+    });
+    levelSel.appendChild(d);
+  });
+
+  function startGame() {
+    resetState();
+    running = true;
+    document.getElementById("overlay").classList.add("hidden");
+    showHint("按住「倒车」慢慢来，蓝色虚线是挂车轨迹");
+  }
+  document.getElementById("startBtn").addEventListener("click", startGame);
+  document.getElementById("replayBtn").addEventListener("click", function(){
+    document.getElementById("winPanel").style.display = "none";
+    document.getElementById("overlay").classList.add("hidden");
+    resetState(); running = true;
+  });
+  document.getElementById("nextBtn").addEventListener("click", function(){
+    if (curLevel < LEVELS.length - 1) curLevel++;
+    document.getElementById("winPanel").style.display = "none";
+    document.getElementById("overlay").classList.add("hidden");
+    resetState(); running = true;
+  });
+
+  // 初始
+  resetState();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

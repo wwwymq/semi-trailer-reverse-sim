@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>关卡编辑器 · 半挂车倒车模拟</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0d1014;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #e8edf2; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+
+  /* 顶部工具栏 */
+  #toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px;
+    background: #161b21; border-bottom: 1px solid #2a323c; }
+  .group { display: flex; gap: 4px; align-items: center; padding: 2px; background: #1d242c; border-radius: 10px; }
+  .group .label { font-size: 11px; color: #8b97a3; padding: 0 6px; }
+  button, select, input[type=text] { font-family: inherit; }
+  .tbtn { padding: 8px 12px; border: none; border-radius: 8px; background: #2a323c; color: #e8edf2;
+    font-size: 13px; cursor: pointer; user-select: none; transition: .12s; }
+  .tbtn:hover { background: #34404c; }
+  .tbtn:active { transform: translateY(1px); }
+  .tbtn.on { background: #2f6df0; color: #fff; }
+  .tbtn.primary { background: #2ecc71; color: #04210f; font-weight: 700; }
+  .tbtn.warn { background: #ff7043; color: #2a0e00; }
+  .tbtn:disabled { opacity: .4; cursor: not-allowed; }
+  .layer-btn { padding: 8px 10px; }
+  input[type=number] { width: 56px; padding: 6px; border-radius: 6px; border: 1px solid #2a323c;
+    background: #0f141a; color: #e8edf2; font-size: 13px; }
+  input[type=text] { padding: 6px 8px; border-radius: 6px; border: 1px solid #2a323c; background: #0f141a; color: #e8edf2; }
+
+  /* 画布区 */
+  #stage { position: relative; flex: 1; min-height: 0; background: #11161c; }
+  #cv { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+
+  /* 底部状态 */
+  #status { display: flex; gap: 16px; align-items: center; padding: 6px 12px; font-size: 12px;
+    background: #161b21; border-top: 1px solid #2a323c; color: #aab4be; flex-wrap: wrap; }
+  #status b { color: #ffd24a; font-variant-numeric: tabular-nums; }
+  #hint { color: #7fd1ff; }
+  #msg { color: #ff8a65; }
+
+  .kbd { background:#2a323c; padding:1px 6px; border-radius:4px; font-size:11px; color:#fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <div class="group">
+      <span class="label">图层</span>
+      <button class="tbtn layer-btn on" data-layer="boundary">外框</button>
+      <button class="tbtn layer-btn" data-layer="bay">车位</button>
+      <button class="tbtn layer-btn" data-layer="obstacle">障碍物</button>
+      <button class="tbtn layer-btn" data-layer="plant">植物</button>
+      <button class="tbtn layer-btn" data-layer="start">起点</button>
+    </div>
+    <div class="group">
+      <span class="label">网格</span>
+      <button class="tbtn on" id="snapBtn">吸附 1m</button>
+      <input type="number" id="gridSize" value="1" min="0.5" max="5" step="0.5" title="网格尺寸(米)" />
+    </div>
+    <div class="group">
+      <button class="tbtn" id="undoBtn" title="撤回 (Ctrl+Z)">↶ 撤回</button>
+      <button class="tbtn" id="redoBtn" title="前进 (Ctrl+Y)">↷ 前进</button>
+    </div>
+    <div class="group">
+      <button class="tbtn" id="finishBtn" title="闭合当前多边形 (双击画布)">● 闭合</button>
+      <button class="tbtn" id="popBtn" title="删除最后一个顶点 (右键)">⌫ 退点</button>
+      <button class="tbtn warn" id="clearBtn" title="清空当前图层">清空图层</button>
+    </div>
+    <div class="group">
+      <button class="tbtn" id="importBtn">导入JSON</button>
+      <button class="tbtn primary" id="exportBtn">导出JSON</button>
+      <button class="tbtn" id="testBtn" title="在游戏中测试(写入本地存储并尝试打开游戏)">▶ 测试</button>
+    </div>
+    <div class="group">
+      <span class="label">名称</span>
+      <input type="text" id="nameInput" value="自定义关卡" style="width:120px" />
+    </div>
+    <input type="file" id="fileInput" accept=".json,application/json" style="display:none" />
+  </div>
+
+  <div id="stage">
+    <canvas id="cv"></canvas>
+  </div>
+
+  <div id="status">
+    <span>当前图层：<b id="stLayer">外框</b></span>
+    <span>顶点：<b id="stPts">0</b></span>
+    <span>光标：<b id="stCursor">-</b></span>
+    <span id="hint">在画布上单击添加顶点，双击/「闭合」完成多边形</span>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- 关卡数据 (state) ----------
+  // 多边形均以 [[x,y],...] 表示，坐标单位：米，y 向下（与游戏世界一致）
+  function emptyState() {
+    return {
+      name: "自定义关卡",
+      world: { w: 40, h: 58 },
+      grid: 1,
+      snap: true,
+      start: { x: 20, y: 9, th1: -Math.PI / 2, th2: -Math.PI / 2 },
+      boundary: null,            // 单个多边形：卡车必须在其内部
+      bay: null,                 // { poly:[[x,y]...], ang:朝向弧度 }
+      obstacles: [],             // 多边形数组
+      plants: [],                // 多边形数组
+      draft: null                // { layer, pts:[[x,y]...] } 正在绘制的多边形
+    };
+  }
+  var state = emptyState();
+
+  // 历史栈（撤回/前进）
+  var undoStack = [], redoStack = [];
+  function snapshot() { return JSON.parse(JSON.stringify(state)); }
+  function commit() {
+    undoStack.push(snapshot());
+    if (undoStack.length > 200) undoStack.shift();
+    redoStack = [];
+    updateUndoButtons();
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    redoStack.push(snapshot());
+    state = undoStack.pop();
+    updateUndoButtons(); draw();
+  }
+  function redo() {
+    if (!redoStack.length) return;
+    undoStack.push(snapshot());
+    state = redoStack.pop();
+    updateUndoButtons(); draw();
+  }
+  function updateUndoButtons() {
+    document.getElementById("undoBtn").disabled = undoStack.length === 0;
+    document.getElementById("redoBtn").disabled = redoStack.length === 0;
+  }
+
+  // ---------- 画布与坐标变换 ----------
+  var cv = document.getElementById("cv");
+  var ctx = cv.getContext("2d");
+  var view = { scale: 10, ox: 0, oy: 0 };
+  function resize() {
+    var dpr = window.devicePixelRatio || 1;
+    var r = cv.getBoundingClientRect();
+    cv.width = Math.max(1, Math.floor(r.width * dpr));
+    cv.height = Math.max(1, Math.floor(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    computeView(r.width, r.height);
+    draw();
+  }
+  function computeView(cw, ch) {
+    var pad = 24;
+    var s = Math.min((cw - 2 * pad) / state.world.w, (ch - 2 * pad) / state.world.h);
+    view.scale = s;
+    view.ox = (cw - state.world.w * s) / 2;
+    view.oy = (ch - state.world.h * s) / 2;
+  }
+  function toScreen(x, y) { return { x: view.ox + x * view.scale, y: view.oy + y * view.scale }; }
+  function toWorld(sx, sy) { return { x: (sx - view.ox) / view.scale, y: (sy - view.oy) / view.scale }; }
+  function snap(p) {
+    if (!state.snap) return p;
+    var g = state.grid;
+    return { x: Math.round(p.x / g) * g, y: Math.round(p.y / g) * g };
+  }
+
+  // ---------- 图层状态 ----------
+  var curLayer = "boundary";
+  function setLayer(l) {
+    curLayer = l;
+    Array.prototype.forEach.call(document.querySelectorAll(".layer-btn"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-layer") === l);
+    });
+    document.getElementById("stLayer").textContent = layerName(l);
+    document.getElementById("hint").textContent = layerHint(l);
+    draw();
+  }
+  function layerName(l) {
+    return { boundary: "外框", bay: "车位", obstacle: "障碍物", plant: "植物", start: "起点" }[l];
+  }
+  function layerHint(l) {
+    if (l === "start") return "单击放置起点，拖动圆心移动、拖动箭头旋转朝向";
+    if (l === "bay") return "沿车位边缘单击连成闭合多边形，双击/「闭合」完成";
+    if (l === "boundary") return "沿场地外缘单击连成闭合多边形（卡车须在其内部）";
+    return "单击连成障碍物/植物多边形，双击/「闭合」完成一个，可继续画下一个";
+  }
+
+  // ---------- 绘制 ----------
+  function draw() {
+    var r = cv.getBoundingClientRect();
+    ctx.clearRect(0, 0, r.width, r.height);
+    // 背景
+    ctx.fillStyle = "#11161c";
+    ctx.fillRect(0, 0, r.width, r.height);
+
+    drawGrid(r);
+
+    // 外框（地面/墙）
+    var bound = state.boundary;
+    if (bound && bound.length >= 3) {
+      fillPoly(bound, "#1c232b");
+      // 外墙：铺满整块再挖洞（用非零环绕）
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, r.width, r.height);
+      polyPath(bound, false);
+      ctx.fillStyle = "#0a0d11";
+      ctx.fill("evenodd");
+      ctx.restore();
+      strokePoly(bound, "#465566", 4);
+      strokePoly(bound, "#6b7a8c", 2);
+    } else {
+      // 未画外框时给个虚线提示框
+      var b0 = toScreen(0, 0), b1 = toScreen(state.world.w, state.world.h);
+      ctx.setLineDash([6, 6]); ctx.strokeStyle = "#39434f"; ctx.lineWidth = 1.5;
+      ctx.strokeRect(b0.x, b0.y, b1.x - b0.x, b1.y - b0.y); ctx.setLineDash([]);
+    }
+
+    // 障碍物
+    state.obstacles.forEach(function (p) { drawObstacle(p); });
+    // 植物
+    state.plants.forEach(function (p) { drawPlant(p); });
+    // 车位
+    if (state.bay) drawBay(state.bay);
+    // 正在绘制的多边形
+    if (state.draft) drawDraft(state.draft);
+    // 起点
+    drawStart(state.start);
+
+    // 状态栏
+    var n = state.draft ? state.draft.pts.length : 0;
+    document.getElementById("stPts").textContent = n;
+  }
+
+  function drawGrid(r) {
+    var g = state.grid * view.scale;
+    if (g < 6) return; // 太密不画
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(120,140,160,0.10)";
+    var x0 = view.ox, x1 = view.ox + state.world.w * view.scale;
+    var y0 = view.oy, y1 = view.oy + state.world.h * view.scale;
+    ctx.beginPath();
+    for (var x = x0; x <= x1 + 0.5; x += g) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
+    for (var y = y0; y <= y1 + 0.5; y += g) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+    ctx.stroke();
+  }
+
+  function polyPath(poly, close) {
+    for (var i = 0; i < poly.length; i++) {
+      var s = toScreen(poly[i][0], poly[i][1]);
+      if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y);
+    }
+    if (close) ctx.closePath();
+  }
+  function fillPoly(poly, color) {
+    ctx.beginPath(); polyPath(poly, true); ctx.fillStyle = color; ctx.fill();
+  }
+  function strokePoly(poly, color, w) {
+    ctx.beginPath(); polyPath(poly, true); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+  }
+
+  function drawObstacle(p) {
+    fillPoly(p, "rgba(255,112,67,0.28)");
+    strokePoly(p, "#ff7043", 2.5);
+    // 斜纹
+    ctx.save();
+    ctx.beginPath(); polyPath(p, true); ctx.clip();
+    var minx = Math.min.apply(null, p.map(function (q) { return q[0]; }));
+    var maxx = Math.max.apply(null, p.map(function (q) { return q[0]; }));
+    var miny = Math.min.apply(null, p.map(function (q) { return q[1]; }));
+    var maxy = Math.max.apply(null, p.map(function (q) { return q[1]; }));
+    ctx.strokeStyle = "rgba(255,112,67,0.35)"; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (var d = minx - (maxy - miny); d < maxx; d += 6) {
+      var a = toScreen(d, miny), b = toScreen(d + (maxy - miny), maxy);
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+
+  function drawPlant(p) {
+    fillPoly(p, "rgba(76,175,80,0.25)");
+    strokePoly(p, "#4caf50", 2.5);
+    // 中心树冠
+    var cx = 0, cy = 0; p.forEach(function (q) { cx += q[0]; cy += q[1]; });
+    cx /= p.length; cy /= p.length;
+    var c = toScreen(cx, cy);
+    var rad = Math.max(6, 1.6 * view.scale);
+    ctx.beginPath(); ctx.arc(c.x, c.y, rad, 0, 7);
+    ctx.fillStyle = "rgba(76,175,80,0.55)"; ctx.fill();
+    ctx.strokeStyle = "#2e7d32"; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  function drawBay(bay) {
+    var poly = bay.poly;
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    fillPoly(poly, "rgba(255,210,74,0.12)");
+    strokePoly(poly, "#ffd24a", 3);
+    ctx.setLineDash([]);
+    // 朝向箭头（从质心沿 ang）
+    var cx = 0, cy = 0; poly.forEach(function (q) { cx += q[0]; cy += q[1]; });
+    cx /= poly.length; cy /= poly.length;
+    var c = toScreen(cx, cy);
+    var a = bay.ang;
+    var ex = c.x + Math.cos(a) * 22, ey = c.y + Math.sin(a) * 22;
+    ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(ex, ey); ctx.stroke();
+    // 箭头头
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - 7 * Math.cos(a - 0.4), ey - 7 * Math.sin(a - 0.4));
+    ctx.lineTo(ex - 7 * Math.cos(a + 0.4), ey - 7 * Math.sin(a + 0.4));
+    ctx.closePath(); ctx.fillStyle = "#ffd24a"; ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDraft(d) {
+    if (d.pts.length === 0) return;
+    ctx.save();
+    ctx.beginPath(); polyPath(d.pts, false);
+    ctx.strokeStyle = "#7fd1ff"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.stroke();
+    ctx.setLineDash([]);
+    // 顶点
+    d.pts.forEach(function (q, i) {
+      var s = toScreen(q[0], q[1]);
+      ctx.beginPath(); ctx.arc(s.x, s.y, i === 0 ? 6 : 4, 0, 7);
+      ctx.fillStyle = i === 0 ? "#ffd24a" : "#7fd1ff"; ctx.fill();
+    });
+    // 预览连线到光标
+    if (hoverWorld) {
+      var sp = snap(hoverWorld);
+      var last = d.pts[d.pts.length - 1];
+      var sl = toScreen(last[0], last[1]), ss = toScreen(sp.x, sp.y);
+      ctx.strokeStyle = "rgba(127,209,255,0.5)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(sl.x, sl.y); ctx.lineTo(ss.x, ss.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawStart(st) {
+    var s = toScreen(st.x, st.y);
+    // 车体（矩形示意）
+    ctx.save();
+    ctx.translate(s.x, s.y); ctx.rotate(st.th1);
+    ctx.fillStyle = "rgba(47,109,240,0.85)";
+    var L = 6 * view.scale, W = 2.4 * view.scale;
+    ctx.fillRect(-L * 0.15, -W / 2, L * 0.9, W);
+    // 朝向箭头
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L * 0.95, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(L * 0.95, 0);
+    ctx.lineTo(L * 0.95 - 8, -5); ctx.lineTo(L * 0.95 - 8, 5); ctx.closePath();
+    ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.restore();
+    // 旋转手柄
+    var hx = st.x + Math.cos(st.th1) * 4, hy = st.y + Math.sin(st.th1) * 4;
+    var hs = toScreen(hx, hy);
+    ctx.beginPath(); ctx.arc(hs.x, hs.y, 6, 0, 7);
+    ctx.fillStyle = "#ffd24a"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+    // 中心圆
+    ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 7); ctx.fillStyle = "#2f6df0"; ctx.fill(); ctx.stroke();
+  }
+
+  // ---------- 交互 ----------
+  var hoverWorld = null;
+  var drag = null; // { mode:'rotate'|'move', ... }
+
+  function evtPos(e) {
+    var r = cv.getBoundingClientRect();
+    var cx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    var cy = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+    return { x: cx, y: cy };
+  }
+
+  function onMove(e) {
+    var p = evtPos(e);
+    hoverWorld = toWorld(p.x, p.y);
+    document.getElementById("stCursor").textContent =
+      hoverWorld.x.toFixed(1) + ", " + hoverWorld.y.toFixed(1);
+    if (drag && curLayer === "start") {
+      var w = snap(toWorld(p.x, p.y));
+      if (drag.mode === "rotate") {
+        var ang = Math.atan2(w.y - state.start.y, w.x - state.start.x);
+        state.start.th1 = ang; state.start.th2 = ang;
+      } else if (drag.mode === "move") {
+        state.start.x = w.x; state.start.y = w.y;
+      }
+      draw();
+      return;
+    }
+    if (state.draft) draw(); // 更新预览线
+  }
+
+  function onDown(e) {
+    e.preventDefault();
+    var p = evtPos(e);
+    var w = snap(toWorld(p.x, p.y));
+    if (curLayer === "start") {
+      // 判断是否点中旋转手柄
+      var hx = state.start.x + Math.cos(state.start.th1) * 4;
+      var hy = state.start.y + Math.sin(state.start.th1) * 4;
+      var hs = toScreen(hx, hy);
+      var ss = toScreen(state.start.x, state.start.y);
+      var pr = Math.hypot(p.x - hs.x, p.y - hs.y);
+      var ps = Math.hypot(p.x - ss.x, p.y - ss.y);
+      commit();
+      if (pr < 12) drag = { mode: "rotate" };
+      else if (ps < 16) drag = { mode: "move" };
+      else { state.start.x = w.x; state.start.y = w.y; drag = { mode: "move" }; }
+      draw();
+      return;
+    }
+    // 多边形图层：开始或继续绘制
+    if (!state.draft || state.draft.layer !== curLayer) {
+      state.draft = { layer: curLayer, pts: [] };
+    }
+    // 避免与首点过近时自动闭合
+    state.draft.pts.push([w.x, w.y]);
+    draw();
+  }
+
+  function onUp(e) {
+    if (drag) { drag = null; draw(); }
+  }
+
+  function finishDraft() {
+    var d = state.draft;
+    if (!d || d.pts.length < 3) { setMsg("多边形至少需要 3 个顶点"); return; }
+    commit();
+    if (d.layer === "boundary") state.boundary = d.pts.slice();
+    else if (d.layer === "bay") state.bay = { poly: d.pts.slice(), ang: guessAngle(d.pts) };
+    else if (d.layer === "obstacle") state.obstacles.push(d.pts.slice());
+    else if (d.layer === "plant") state.plants.push(d.pts.slice());
+    state.draft = null;
+    setMsg("已闭合 " + layerName(d.layer) + " 多边形（" + d.pts.length + " 顶点）");
+    draw();
+  }
+
+  // 估算车位朝向：取最长边的方向
+  function guessAngle(poly) {
+    var best = 0, bestLen = -1;
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length];
+      var dx = b[0] - a[0], dy = b[1] - a[1];
+      var len = Math.hypot(dx, dy);
+      if (len > bestLen) { bestLen = len; best = Math.atan2(dy, dx); }
+    }
+    return best;
+  }
+
+  function popVertex() {
+    if (state.draft && state.draft.pts.length) {
+      commit(); state.draft.pts.pop(); draw();
+    } else setMsg("没有可删除的顶点");
+  }
+
+  function clearLayer() {
+    commit();
+    if (curLayer === "boundary") state.boundary = null;
+    else if (curLayer === "bay") state.bay = null;
+    else if (curLayer === "obstacle") state.obstacles = [];
+    else if (curLayer === "plant") state.plants = [];
+    else if (curLayer === "start") { state.start = { x: 20, y: 9, th1: -Math.PI / 2, th2: -Math.PI / 2 }; }
+    state.draft = null;
+    setMsg("已清空「" + layerName(curLayer) + "」");
+    draw();
+  }
+
+  function setMsg(m) {
+    var el = document.getElementById("msg");
+    el.textContent = m || "";
+    if (m) setTimeout(function () { if (el.textContent === m) el.textContent = ""; }, 3500);
+  }
+
+  // ---------- 导入 / 导出 ----------
+  function exportJSON() {
+    var lvl = buildLevel();
+    if (!lvl) return;
+    var json = JSON.stringify(lvl, null, 2);
+    var blob = new Blob([json], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (lvl.name || "level").replace(/\s+/g, "_") + ".json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setMsg("已导出 " + a.download);
+  }
+
+  function importJSON(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var obj = JSON.parse(reader.result);
+        loadLevel(obj);
+        setMsg("已导入：" + (obj.name || "关卡"));
+      } catch (err) { setMsg("JSON 解析失败：" + err.message); }
+    };
+    reader.readAsText(file);
+  }
+
+  // 把 state 打包成关卡 JSON（含完整性校验）
+  function buildLevel() {
+    if (!state.boundary || state.boundary.length < 3) { setMsg("请先绘制外框（至少 3 顶点）"); return null; }
+    if (!state.bay || state.bay.poly.length < 3) { setMsg("请先绘制车位（至少 3 顶点）"); return null; }
+    return {
+      name: document.getElementById("nameInput").value || state.name,
+      world: state.world,
+      grid: state.grid,
+      start: state.start,
+      boundary: state.boundary,
+      bay: state.bay,
+      obstacles: state.obstacles,
+      plants: state.plants
+    };
+  }
+
+  function loadLevel(obj) {
+    var s = emptyState();
+    if (obj.name) s.name = obj.name;
+    if (obj.world && obj.world.w && obj.world.h) s.world = obj.world;
+    if (typeof obj.grid === "number") s.grid = obj.grid;
+    if (obj.start) s.start = obj.start;
+    if (Array.isArray(obj.boundary) && obj.boundary.length >= 3) s.boundary = obj.boundary;
+    if (obj.bay && Array.isArray(obj.bay.poly) && obj.bay.poly.length >= 3) s.bay = obj.bay;
+    if (Array.isArray(obj.obstacles)) s.obstacles = obj.obstacles;
+    if (Array.isArray(obj.plants)) s.plants = obj.plants;
+    state = s;
+    document.getElementById("nameInput").value = s.name;
+    undoStack = []; redoStack = [];
+    computeView(cv.getBoundingClientRect().width, cv.getBoundingClientRect().height);
+    updateUndoButtons();
+    draw();
+  }
+
+  function testInGame() {
+    var lvl = buildLevel();
+    if (!lvl) return;
+    try { localStorage.setItem("ct_custom_level", JSON.stringify(lvl)); } catch (e) {}
+    window.open("index.html", "_blank");
+    setMsg("已尝试写入本地存储并打开游戏（游戏内需点「导入的关卡」）");
+  }
+
+  // ---------- 事件绑定 ----------
+  document.querySelectorAll(".layer-btn").forEach(function (b) {
+    b.addEventListener("click", function () { setLayer(b.getAttribute("data-layer")); });
+  });
+  cv.addEventListener("mousemove", onMove);
+  cv.addEventListener("mousedown", onDown);
+  window.addEventListener("mouseup", onUp);
+  cv.addEventListener("dblclick", finishDraft);
+  cv.addEventListener("contextmenu", function (e) { e.preventDefault(); popVertex(); });
+  cv.addEventListener("touchstart", function (e) { onDown(e); }, { passive: false });
+  cv.addEventListener("touchmove", function (e) { e.preventDefault(); onMove(e); }, { passive: false });
+  cv.addEventListener("touchend", onUp);
+
+  document.getElementById("snapBtn").addEventListener("click", function () {
+    state.snap = !state.snap;
+    this.classList.toggle("on", state.snap);
+    this.textContent = state.snap ? "吸附 " + state.grid + "m" : "不吸附";
+  });
+  document.getElementById("gridSize").addEventListener("change", function () {
+    var v = parseFloat(this.value); if (v >= 0.5) { state.grid = v; document.getElementById("snapBtn").textContent = "吸附 " + v + "m"; }
+  });
+  document.getElementById("undoBtn").addEventListener("click", undo);
+  document.getElementById("redoBtn").addEventListener("click", redo);
+  document.getElementById("finishBtn").addEventListener("click", finishDraft);
+  document.getElementById("popBtn").addEventListener("click", popVertex);
+  document.getElementById("clearBtn").addEventListener("click", clearLayer);
+  document.getElementById("exportBtn").addEventListener("click", exportJSON);
+  document.getElementById("testBtn").addEventListener("click", testInGame);
+  document.getElementById("nameInput").addEventListener("input", function () { state.name = this.value; });
+  document.getElementById("importBtn").addEventListener("click", function () { document.getElementById("fileInput").click(); });
+  document.getElementById("fileInput").addEventListener("change", function (e) {
+    if (e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
+    e.target.value = "";
+  });
+
+  window.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "INPUT") return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    else if (e.key === "Enter") finishDraft();
+    else if (e.key === "Escape") { if (state.draft) { commit(); state.draft = null; draw(); } }
+    else if (e.key === "Delete" || e.key === "Backspace") popVertex();
+  });
+
+  window.addEventListener("resize", resize);
+
+  // 初始化
+  setLayer("boundary");
+  resize();
+  updateUndoButtons();
+})();
+</script>
+</body>
+</html>
