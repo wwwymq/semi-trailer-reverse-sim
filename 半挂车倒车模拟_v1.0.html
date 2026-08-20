@@ -957,7 +957,7 @@
     var d = document.createElement("div");
     d.className = "lv" + (i === curLevel ? " sel" : "");
     d.innerHTML = "<b>" + (i + 1) + "</b><span>" + lv.name + "</span>";
-    d.addEventListener("click", function(){ selectLevel(i); });
+    d.addEventListener("click", function(){ exitDelMode(); selectLevel(i); });
     // 删除模式：自定义/导入关卡(索引>=10)右上角显示 ✕ 角标
     if (delMode && i >= 10) {
       var x = document.createElement("span");
@@ -1010,7 +1010,7 @@
     } catch (e) {}
   }
   function setImportMsg(m) { document.getElementById("importMsg").textContent = m; }
-  document.getElementById("importBtn").addEventListener("click", function(){ document.getElementById("fileInput").click(); });
+  document.getElementById("importBtn").addEventListener("click", function(){ exitDelMode(); document.getElementById("fileInput").click(); });
   document.getElementById("fileInput").addEventListener("change", function(e){
     if (e.target.files && e.target.files[0]) {
       var r = new FileReader();
@@ -1041,7 +1041,7 @@
     document.getElementById("overlay").classList.add("hidden");
     showHint("按住「倒车」慢慢来，蓝色虚线是挂车轨迹");
   }
-  document.getElementById("startBtn").addEventListener("click", startGame);
+  document.getElementById("startBtn").addEventListener("click", function(){ exitDelMode(); startGame(); });
   document.getElementById("homeBtn").addEventListener("click", function(){
     document.getElementById("winPanel").style.display = "none";
     document.getElementById("startPanel").style.display = "block";
@@ -1056,6 +1056,13 @@
 
   // 删除模式：点「删除关卡」进入，自定义/导入关卡卡片右上角出现 ✕ 角标，点 ✕ 删除；再按一下结束
   var delMode = false;
+  // 其它功能触发时自动退出删除模式（选关/开始/导入/编辑）
+  function exitDelMode() {
+    if (!delMode) return;
+    delMode = false;
+    refreshDelMode();
+    setImportMsg("");
+  }
   function refreshDelMode() {
     levelSel.innerHTML = "";
     LEVELS.forEach(function (_, j) { addLevelCard(j); });

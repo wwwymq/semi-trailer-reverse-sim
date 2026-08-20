@@ -1215,7 +1215,7 @@
     var d = document.createElement("div");
     d.className = "lv" + (i === curLevel ? " sel" : "");
     d.innerHTML = "<b>" + (i + 1) + "</b><span>" + lv.name + "</span>";
-    d.addEventListener("click", function(){ selectLevel(i); });
+    d.addEventListener("click", function(){ exitDelMode(); selectLevel(i); });
     // 删除模式：自定义/导入关卡(索引>=10)右上角显示 ✕ 角标
     if (delMode && i >= 10) {
       var x = document.createElement("span");
@@ -1268,7 +1268,7 @@
     } catch (e) {}
   }
   function setImportMsg(m) { document.getElementById("gImportMsg").textContent = m; }
-  document.getElementById("gImportBtn").addEventListener("click", function(){ document.getElementById("gFileInput").click(); });
+  document.getElementById("gImportBtn").addEventListener("click", function(){ exitDelMode(); document.getElementById("gFileInput").click(); });
   document.getElementById("gFileInput").addEventListener("change", function(e){
     if (e.target.files && e.target.files[0]) {
       var r = new FileReader();
@@ -1299,7 +1299,7 @@
     document.getElementById("gOverlay").classList.add("hidden");
     showHint("按住「倒车」慢慢来，蓝色虚线是挂车轨迹");
   }
-  document.getElementById("gStartBtn").addEventListener("click", startGame);
+  document.getElementById("gStartBtn").addEventListener("click", function(){ exitDelMode(); startGame(); });
   document.getElementById("gHomeBtn").addEventListener("click", function(){
     document.getElementById("gWinPanel").style.display = "none";
     document.getElementById("gStartPanel").style.display = "block";
@@ -1314,6 +1314,13 @@
 
   // 删除模式：点「删除关卡」进入，自定义/导入关卡卡片右上角出现 ✕ 角标，点 ✕ 删除；再按一下结束
   var delMode = false;
+  // 其它功能触发时自动退出删除模式（选关/开始/导入/编辑）
+  function exitDelMode() {
+    if (!delMode) return;
+    delMode = false;
+    refreshDelMode();
+    setImportMsg("");
+  }
   function refreshDelMode() {
     levelSel.innerHTML = "";
     LEVELS.forEach(function (_, j) { addLevelCard(j); });
@@ -1347,7 +1354,7 @@
     onDeactivate: function(){ input.left = input.right = input.fwd = input.rev = false; }
   };
   var gEditBtn = document.getElementById("gEditBtn");
-  if (gEditBtn) gEditBtn.addEventListener("click", function(){ if (window.semiSwitch) window.semiSwitch("editor"); });
+  if (gEditBtn) gEditBtn.addEventListener("click", function(){ exitDelMode(); if (window.semiSwitch) window.semiSwitch("editor"); });
 })();
 
 </script>
