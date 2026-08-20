@@ -7,14 +7,44 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #11151a; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  #main { display: flex; flex: 1; min-height: 0; }
+  #stage { flex: 1; position: relative; min-width: 0; background: #11151a; }
   #game { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  /* 左侧：转向控制 */
+  #leftSide {
+    width: 96px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; background: #161b21; border-right: 1px solid #242c36; padding: 10px 6px; z-index: 6;
+  }
+  /* 右侧：前进/倒车（竖排）+ 限速 */
+  #rightSide {
+    width: 108px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; background: #161b21; border-left: 1px solid #242c36; padding: 10px 6px; z-index: 6;
+  }
+  .side-label { font-size: 11px; color: #7c8894; letter-spacing: 2px; user-select: none; }
+  .btn {
+    width: 72px; height: 72px; border-radius: 18px; border: none; color: #fff; font-size: 28px;
+    background: rgba(45,52,62,.9); box-shadow: 0 4px 0 rgba(0,0,0,.35); user-select: none;
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px);
+    transition: transform .05s, background .1s; touch-action: none; cursor: pointer;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: rgba(70,80,95,.95); }
+  .btn.fwd { background: rgba(46,204,113,.88); font-size: 17px; font-weight: 800; }
+  .btn.rev { background: rgba(255,91,91,.88); font-size: 17px; font-weight: 800; }
+
+  /* 底栏：提示 */
+  #footer {
+    min-height: 36px; display: flex; align-items: center; justify-content: center;
+    background: #161b21; border-top: 1px solid #242c36; z-index: 6;
+  }
+  .hint { color: #ffd24a; font-size: 13px; text-align: center; padding: 8px 16px; user-select: none; }
 
   /* HUD */
   #hud {
-    position: fixed; top: 0; left: 0; right: 0; padding: 8px 12px;
     display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between;
-    color: #e8edf2; font-size: 13px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.6);
-    z-index: 5;
+    padding: 8px 12px; color: #e8edf2; font-size: 13px; background: #161b21; border-bottom: 1px solid #242c36;
+    z-index: 5; pointer-events: none;
   }
   .hud-group { display: flex; gap: 14px; align-items: center; background: rgba(20,24,30,.45); padding: 6px 12px; border-radius: 10px; backdrop-filter: blur(4px); }
   .hud-item b { color: #ffd24a; font-variant-numeric: tabular-nums; }
@@ -22,24 +52,6 @@
   .gear.F { background: #2ecc71; color: #04210f; }
   .gear.R { background: #ff5b5b; color: #2a0000; }
   .gear.N { background: #555; color: #eee; }
-
-  /* 控制区 */
-  #controls {
-    position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
-    display: flex; justify-content: space-between; align-items: flex-end; z-index: 6; pointer-events: none;
-  }
-  .pad { display: flex; gap: 12px; pointer-events: auto; }
-  .btn {
-    width: 64px; height: 64px; border-radius: 16px; border: none; color: #fff; font-size: 26px;
-    background: rgba(45,52,62,.78); box-shadow: 0 4px 0 rgba(0,0,0,.35); user-select: none;
-    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px);
-    transition: transform .05s, background .1s; touch-action: none;
-  }
-  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: rgba(70,80,95,.9); }
-  .btn.wide { width: 84px; height: 56px; font-size: 15px; font-weight: 700; }
-  .btn.fwd { background: rgba(46,204,113,.8); }
-  .btn.rev { background: rgba(255,91,91,.8); }
-  .btn.util { width: 52px; height: 52px; font-size: 20px; background: rgba(90,100,115,.7); }
 
   /* 遮罩/弹窗 */
   #overlay {
@@ -73,17 +85,16 @@
   .start-btn:active { transform: scale(.98); }
   #winPanel { display: none; }
   .stars { font-size: 30px; color: #ffd24a; text-align: center; margin: 8px 0 4px; letter-spacing: 4px; }
-  /* 限速滑动条（右侧垂直） */
+  /* 限速滑动条（右侧栏内，竖排） */
   #speedBox {
-    position: fixed; right: 12px; top: 50%; transform: translateY(-50%); z-index: 8;
-    display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: auto;
-    background: rgba(20,24,30,.55); padding: 12px 8px; border-radius: 14px; backdrop-filter: blur(4px);
-    color: #cdd6df; font-size: 13px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    background: rgba(20,24,30,.55); padding: 10px 6px; border-radius: 12px;
+    color: #cdd6df; font-size: 12px;
   }
   #speedBox b { color: #ffd24a; font-variant-numeric: tabular-nums; }
-  .sliderWrap { width: 56px; height: 200px; display: flex; align-items: center; justify-content: center; }
+  .sliderWrap { width: 48px; height: 150px; display: flex; align-items: center; justify-content: center; }
   #speedSlider {
-    -webkit-appearance: none; appearance: none; width: 200px; height: 8px; transform: rotate(-90deg);
+    -webkit-appearance: none; appearance: none; width: 150px; height: 8px; transform: rotate(-90deg);
     background: linear-gradient(90deg,#ffd24a,#ff9b3d); border-radius: 4px; outline: none; cursor: pointer;
   }
   #speedSlider::-webkit-slider-thumb {
@@ -93,9 +104,6 @@
   #speedSlider::-moz-range-thumb {
     width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #ff9b3d; cursor: pointer;
   }
-  .hint { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 7;
-    background: rgba(20,24,30,.7); color: #ffd24a; padding: 6px 14px; border-radius: 20px; font-size: 13px;
-    opacity: 0; transition: opacity .3s; pointer-events: none; }
 
   /* 返回 / 重开 并入顶栏右侧，不再绝对定位，避免遮挡状态 */
   .hud-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
@@ -104,46 +112,65 @@
     background: rgba(45,52,62,.82); box-shadow: 0 3px 0 rgba(0,0,0,.35); user-select: none; cursor: pointer;
     backdrop-filter: blur(3px); pointer-events: auto; }
   .tbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: rgba(70,80,95,.95); }
+
+  @media (max-width: 760px) {
+    #leftSide { width: 72px; }
+    #rightSide { width: 84px; }
+    .btn { width: 56px; height: 56px; font-size: 22px; border-radius: 14px; }
+    .btn.fwd, .btn.rev { font-size: 13px; }
+    #speedBox { padding: 6px 4px; }
+    .sliderWrap { height: 110px; width: 40px; }
+    .hud-group { gap: 8px; padding: 4px 8px; font-size: 12px; }
+    .tbtn { padding: 6px 10px; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
-
-<div id="hud">
-  <div class="hud-group">
-    <div class="hud-item">关卡 <b id="hLevel">1</b></div>
-    <div class="hud-item">用时 <b id="hTime">0.0</b>s</div>
-    <div class="hud-item">碰撞 <b id="hHit">0</b></div>
-  </div>
-  <div class="hud-right">
+<div id="app">
+  <div id="hud">
     <div class="hud-group">
-      <div class="hud-item">档位 <span id="hGear" class="gear N">N</span></div>
-      <div class="hud-item">车速 <b id="hSpeed">0.0</b></div>
-      <div class="hud-item">最佳 <b id="hBest">--</b></div>
+      <div class="hud-item">关卡 <b id="hLevel">1</b></div>
+      <div class="hud-item">用时 <b id="hTime">0.0</b>s</div>
+      <div class="hud-item">碰撞 <b id="hHit">0</b></div>
     </div>
-    <div class="hud-actions">
-      <button class="tbtn" id="bBack">← 返回</button>
-      <button class="tbtn" id="bResetTop">↺ 重开</button>
+    <div class="hud-right">
+      <div class="hud-group">
+        <div class="hud-item">档位 <span id="hGear" class="gear N">N</span></div>
+        <div class="hud-item">车速 <b id="hSpeed">0.0</b></div>
+        <div class="hud-item">最佳 <b id="hBest">--</b></div>
+      </div>
+      <div class="hud-actions">
+        <button class="tbtn" id="bBack">← 返回</button>
+        <button class="tbtn" id="bResetTop">↺ 重开</button>
+      </div>
     </div>
   </div>
-</div>
 
-<div id="speedBox">
-  <span>限速</span>
-  <div class="sliderWrap"><input type="range" id="speedSlider" min="2" max="12" step="0.5" value="7" /></div>
-  <span><b id="hSpeedLimit">7.0</b> m/s</span>
-</div>
+  <div id="main">
+    <div id="leftSide">
+      <span class="side-label">转向</span>
+      <button class="btn" id="bLeft">⟲</button>
+      <button class="btn" id="bRight">⟳</button>
+    </div>
 
-<div class="hint" id="hint"></div>
+    <div id="stage">
+      <canvas id="game"></canvas>
+    </div>
 
-<div id="controls">
-  <div class="pad">
-    <button class="btn" id="bLeft">⟲</button>
-    <button class="btn" id="bRight">⟳</button>
+    <div id="rightSide">
+      <span class="side-label">油门</span>
+      <button class="btn fwd" id="bFwd">前进</button>
+      <button class="btn rev" id="bRev">倒车</button>
+      <div id="speedBox">
+        <span>限速</span>
+        <div class="sliderWrap"><input type="range" id="speedSlider" min="2" max="12" step="0.5" value="7" /></div>
+        <span><b id="hSpeedLimit">7.0</b> m/s</span>
+      </div>
+    </div>
   </div>
-  <div class="pad">
-    <button class="btn fwd wide" id="bFwd">前进</button>
-    <button class="btn rev wide" id="bRev">倒车</button>
+
+  <div id="footer">
+    <span class="hint" id="hint"></span>
   </div>
 </div>
 
@@ -180,11 +207,13 @@
 
   // ---------- 画布 ----------
   var canvas = document.getElementById("game");
+  var stage = document.getElementById("stage");
   var ctx = canvas.getContext("2d");
   var DPR = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
   var cw = 0, ch = 0;
   function resize() {
-    cw = window.innerWidth; ch = window.innerHeight;
+    var r = stage.getBoundingClientRect();
+    cw = Math.max(100, r.width); ch = Math.max(100, r.height);
     canvas.width = cw * DPR; canvas.height = ch * DPR;
     canvas.style.width = cw + "px"; canvas.style.height = ch + "px";
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -544,7 +573,7 @@
   var cam = { x: 20, y: 29, scale: 10 };
   function initCamera() {
     var pad = 24;
-    var sw = cw - pad * 2, sh = ch - pad * 2 - 90; // 给控制区留空间
+    var sw = cw - pad * 2, sh = ch - pad * 2 - 20; // 顶/底留白
     var lvl = LEVELS[curLevel];
     var vp = lvl && lvl.viewport;
     var vw, vh, cx, cy;
@@ -820,7 +849,7 @@
     var best = getBest(curLevel);
     document.getElementById("hBest").textContent = best ? best.toFixed(1) + "s" : "--";
   }
-  function showHint(t) { var h = document.getElementById("hint"); h.textContent = t; h.style.opacity = 1; hintTimer = 1.6; }
+  function showHint(t) { var h = document.getElementById("hint"); h.textContent = t; }
 
   // ---------- 最佳成绩 ----------
   function getBest(lv) { try { var v = localStorage.getItem("semi_best_" + lv); return v ? parseFloat(v) : 0; } catch(e){ return 0; } }
@@ -836,7 +865,6 @@
       followCamera(dt);   // 车靠近视口边缘时自动平移跟随
       elapsed = (now - startTime) / 1000;
       if (flash > 0) flash = Math.max(0, flash - dt * 2);
-      if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) document.getElementById("hint").style.opacity = 0; }
       if (checkWin()) win();
       updateHUD();
     }
