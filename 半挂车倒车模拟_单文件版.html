@@ -315,7 +315,8 @@
       <li>蓝色虚线 = 挂车预测轨迹，帮你预判甩尾</li>
     </ul>
     <button class="start-btn" id="gStartBtn">开始游戏</button>
-    <button class="start-btn" id="gEditBtn" style="background:#2f6df0;color:#fff;margin-top:8px;">✏️ 编辑自定义关卡</button>
+    <button class="start-btn" id="gNewBtn" style="background:#2f6df0;color:#fff;margin-top:8px;">➕ 新建自定义关卡</button>
+    <button class="start-btn" id="gModBtn" style="background:#3a4452;color:#fff;margin-top:8px;">✏️ 修改自定义关卡</button>
     <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
       <button class="tbtn" id="gImportBtn" style="flex:1;">📂 导入关卡 JSON</button>
       <button class="tbtn" id="gDeleteLevelBtn" style="flex:1;">🗑 删除关卡</button>
@@ -1263,6 +1264,21 @@
     d.className = "lv" + (i === curLevel ? " sel" : "");
     d.innerHTML = "<b>" + (i + 1) + "</b><span>" + lv.name + "</span>";
     d.addEventListener("click", function(){ selectLevel(i); });
+    // 修改模式：自定义/导入关卡(索引>=10)右上角显示 ✏️ 角标
+    if (editMode && i >= 10) {
+      var mx = document.createElement("span");
+      mx.className = "delx";
+      mx.style.background = "#2f6df0";
+      mx.style.fontSize = "11px";
+      mx.textContent = "✏️";
+      mx.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        try { localStorage.setItem("ct_edit_level", JSON.stringify(LEVELS[i])); } catch (e) {}
+        editMode = false; refreshEditMode();
+        if (window.semiSwitch) window.semiSwitch("editor", { editLevel: true });
+      });
+      d.appendChild(mx);
+    }
     // 删除模式：自定义/导入关卡(索引>=10)右上角显示 ✕ 角标
     if (delMode && i >= 10) {
       var x = document.createElement("span");
@@ -1400,8 +1416,29 @@
     onActivate: function(opt){ if (opt && opt.reloadCustom) { gReloadCustom(); if (opt.play) startGame(); } },
     onDeactivate: function(){ input.left = input.right = input.fwd = input.rev = false; }
   };
-  var gEditBtn = document.getElementById("gEditBtn");
-  if (gEditBtn) gEditBtn.addEventListener("click", function(){ exitDelMode(); if (window.semiSwitch) window.semiSwitch("editor"); });
+  // 新建：清除编辑标记后进编辑器（全新开始）
+  var gNewBtn = document.getElementById("gNewBtn");
+  if (gNewBtn) gNewBtn.addEventListener("click", function(){
+    try { localStorage.removeItem("ct_edit_level"); } catch (e) {}
+    exitDelMode(); editMode = false; refreshEditMode();
+    if (window.semiSwitch) window.semiSwitch("editor");
+  });
+  // 修改：进入选择模式，点自定义关卡 ✏️ 角标 → 载入编辑器修改
+  var editMode = false;
+  function refreshEditMode() {
+    levelSel.innerHTML = "";
+    LEVELS.forEach(function (_, j) { addLevelCard(j); });
+    document.getElementById("gModBtn").textContent = editMode ? "✓ 完成" : "✏️ 修改自定义关卡";
+  }
+  var gModBtn = document.getElementById("gModBtn");
+  if (gModBtn) gModBtn.addEventListener("click", function(){
+    if (LEVELS.length <= 10) { setImportMsg("还没有自定义关卡，先点「➕ 新建自定义关卡」创建"); return; }
+    exitDelMode();
+    editMode = !editMode;
+    refreshEditMode();
+    if (editMode) setImportMsg("点击自定义关卡右上角 ✏️ 选择要修改的关卡（内置关卡不可修改）");
+    else setImportMsg("");
+  });
 })();
 
 </script>
@@ -2959,6 +2996,22 @@
   setTool("select");
   resize();
   updateUndoButtons();
+
+  // 整合版桥接：游戏端「✏️ 修改自定义关卡」选中关卡后，此处载入编辑器
+  window.editorBridge = {
+    onActivate: function (opt) {
+      if (opt && opt.editLevel) {
+        try {
+          var el = localStorage.getItem("ct_edit_level");
+          if (el) {
+            loadLevel(JSON.parse(el));
+            localStorage.removeItem("ct_edit_level");
+            setMsg("已载入自定义关卡，可直接修改");
+          }
+        } catch (err) { setMsg("载入失败：" + err.message); }
+      }
+    }
+  };
 })();
 
 </script>
@@ -2975,6 +3028,7 @@
     } else {
       g.style.display = "none"; e.style.display = "block";
       if (window.gameBridge) window.gameBridge.onDeactivate();
+      if (window.editorBridge) window.editorBridge.onActivate(opt || {});
     }
     window.dispatchEvent(new Event("resize"));
   };
