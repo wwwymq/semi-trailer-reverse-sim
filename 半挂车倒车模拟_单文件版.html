@@ -342,6 +342,7 @@
 <div id="app">
   <div id="toolbarWrap">
     <div id="toolbarTop">
+      <button class="tbtn" id="backToGameTopBtn" title="保存并返回游戏">🏠 返回</button>
       <button class="tbtn" id="menuBtn" title="展开/收起工具栏">☰ 菜单</button>
       <button class="tbtn floatbtn" id="floatListBtn" title="物体列表">☰ 列表</button>
       <button class="tbtn floatbtn" id="floatPropsBtn" title="属性">⚙ 属性</button>
@@ -2958,6 +2959,8 @@
   document.getElementById("testBtn").addEventListener("click", testInGame);
   var btg = document.getElementById("backToGameBtn");
   if (btg) btg.addEventListener("click", function(){ if (window.semiSwitch) window.semiSwitch("game", { reloadCustom: true }); });
+  var btg2 = document.getElementById("backToGameTopBtn");
+  if (btg2) btg2.addEventListener("click", function(){ if (window.semiSwitch) window.semiSwitch("game", { reloadCustom: true }); });
   document.getElementById("nameInput").addEventListener("input", function () { state.name = this.value; });
   document.getElementById("importBtn").addEventListener("click", openImportModal);
   document.getElementById("impClose").addEventListener("click", closeImportModal);
