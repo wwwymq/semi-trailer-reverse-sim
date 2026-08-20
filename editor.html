@@ -11,6 +11,8 @@
   #app { display: flex; flex-direction: column; height: 100%; }
 
   /* 顶部工具栏 */
+  #toolbarWrap { position: relative; }
+  #toolbarTop { display: none; }
   #toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px;
     background: #161b21; border-bottom: 1px solid #2a323c; }
   .group { display: flex; gap: 4px; align-items: center; padding: 2px; background: #1d242c; border-radius: 10px; }
@@ -67,6 +69,18 @@
   .kbd { background:#2a323c; padding:1px 6px; border-radius:4px; font-size:11px; color:#fff; }
 
   @media (max-width: 860px) {
+    /* 工具栏折叠抽屉：顶部条常驻，展开时下拉覆盖画布 */
+    #toolbarTop {
+      display: flex; gap: 8px; align-items: center; padding: 6px 10px;
+      background: #161b21; border-bottom: 1px solid #242c36; position: relative; z-index: 31;
+    }
+    #menuBtn { flex: 1; justify-content: center; }
+    #toolbar {
+      position: absolute; left: 0; right: 0; top: 100%; z-index: 30;
+      max-height: 70vh; overflow-y: auto; background: #161b21; border-bottom: 1px solid #242c36;
+      box-shadow: 0 14px 28px rgba(0,0,0,.45);
+    }
+    #toolbar:not(.open) { display: none; }
     /* 面板改为抽屉（无遮罩）：列表左侧滑出、属性底部滑出，点画布自动收起 */
     #listPanel {
       position: fixed; top: 0; bottom: 0; left: 0; width: 240px; max-width: 78vw; z-index: 25;
@@ -112,9 +126,13 @@
 </head>
 <body>
 <div id="app">
-  <div id="toolbar">
-    <button class="tbtn floatbtn" id="floatListBtn" title="物体列表">☰ 列表</button>
-    <button class="tbtn floatbtn" id="floatPropsBtn" title="属性">⚙ 属性</button>
+  <div id="toolbarWrap">
+    <div id="toolbarTop">
+      <button class="tbtn" id="menuBtn" title="展开/收起工具栏">☰ 菜单</button>
+      <button class="tbtn floatbtn" id="floatListBtn" title="物体列表">☰ 列表</button>
+      <button class="tbtn floatbtn" id="floatPropsBtn" title="属性">⚙ 属性</button>
+    </div>
+    <div id="toolbar">
     <div class="group">
       <span class="label">工具</span>
       <button class="tbtn tool-btn on" data-tool="select" title="选择/移动/旋转 (V)">选择</button>
@@ -170,6 +188,7 @@
       <input type="text" id="nameInput" value="自定义关卡" style="width:110px" />
     </div>
     <input type="file" id="fileInput" accept=".json,application/json" style="display:none" />
+    </div>
   </div>
 
   <div id="main">
@@ -869,8 +888,8 @@
 
   function onDown(e) {
     e.preventDefault();
-    // 窄屏：点画布先收起抽屉，再正常处理（选中物体时属性会再次自动弹出）
-    if (isNarrow) { togglePanel("list", false); togglePanel("props", false); }
+    // 窄屏：点画布先收起抽屉/工具栏，再正常处理（选中物体时属性不再自动弹出）
+    if (isNarrow) { toggleToolbar(false); togglePanel("list", false); togglePanel("props", false); }
     var p = evtPos(e);
     lastPointer = p;
     if (e.button === 1 || panning) { drag = { mode: "pan" }; cv.style.cursor = "grabbing"; return; }
@@ -1180,6 +1199,12 @@
 
   // ---------- 移动端抽屉侧栏（无遮罩，点画布自动收起）----------
   var isNarrow = window.innerWidth <= 860;
+  function toggleToolbar(force) {
+    if (!isNarrow) return;
+    var tb = document.getElementById("toolbar");
+    var open = (force != null) ? force : !tb.classList.contains("open");
+    tb.classList.toggle("open", open);
+  }
   function togglePanel(which, force) {
     if (!isNarrow) return;
     var lp = document.getElementById("listPanel"), pp = document.getElementById("propsPanel");
@@ -1636,6 +1661,7 @@
   document.getElementById("impClose").addEventListener("click", closeImportModal);
   document.getElementById("impFileBtn").addEventListener("click", function () { document.getElementById("fileInput").click(); });
   // 移动端抽屉
+  document.getElementById("menuBtn").addEventListener("click", function () { toggleToolbar(); });
   document.getElementById("floatListBtn").addEventListener("click", function () { togglePanel("list"); });
   document.getElementById("floatPropsBtn").addEventListener("click", function () { togglePanel("props"); });
   document.getElementById("listCloseBtn").addEventListener("click", function () { togglePanel("list", false); });
