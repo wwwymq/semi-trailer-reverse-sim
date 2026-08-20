@@ -582,18 +582,37 @@
     var vp = lvl && lvl.viewport;
     var vw, vh, cx, cy;
     if (vp) { vw = vp.w; vh = vp.h; cx = vp.x + vp.w / 2; cy = vp.y + vp.h / 2; }
-    else { vw = WORLD_W; vh = WORLD_H; cx = WORLD_W / 2; cy = WORLD_H / 2; }
+    else {
+      // 按外框包围盒取景（场地占满画布，减少周边留白）
+      var bb = lvlBoundBox(lvl);
+      vw = Math.max(1, bb.maxx - bb.minx); vh = Math.max(1, bb.maxy - bb.miny);
+      cx = (bb.minx + bb.maxx) / 2; cy = (bb.miny + bb.maxy) / 2;
+    }
     cam.scale = Math.max(2, Math.min(sw / vw, sh / vh));
     cam.x = cx; cam.y = cy;
     clampCamera();
   }
-  // 视口中心 clamp：尽量留在世界范围内（世界小于视口时居中）
+  // 关卡外框包围盒（无外框时用世界范围）
+  function lvlBoundBox(lvl) {
+    var b = (lvl && lvl.boundary && lvl.boundary.length >= 3) ? lvl.boundary : [[0,0],[WORLD_W,0],[WORLD_W,WORLD_H],[0,WORLD_H]];
+    var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+    for (var k = 0; k < b.length; k++) {
+      minx = Math.min(minx, b[k][0]); maxx = Math.max(maxx, b[k][0]);
+      miny = Math.min(miny, b[k][1]); maxy = Math.max(maxy, b[k][1]);
+    }
+    if (maxx < minx) { minx = 0; maxx = WORLD_W; }
+    if (maxy < miny) { miny = 0; maxy = WORLD_H; }
+    return { minx: minx, miny: miny, maxx: maxx, maxy: maxy };
+  }
+  // 视口中心 clamp：尽量留在场地（外框包围盒）内
   function clampCamera() {
+    var bb = lvlBoundBox(LEVELS[curLevel]);
+    var ww = bb.maxx - bb.minx, wh = bb.maxy - bb.miny;
     var halfW = cw / 2 / cam.scale, halfH = ch / 2 / cam.scale;
-    var minX = Math.min(halfW, WORLD_W / 2), maxX = Math.max(WORLD_W - halfW, WORLD_W / 2);
-    var minY = Math.min(halfH, WORLD_H / 2), maxY = Math.max(WORLD_H - halfH, WORLD_H / 2);
-    cam.x = Math.max(minX, Math.min(maxX, cam.x));
-    cam.y = Math.max(minY, Math.min(maxY, cam.y));
+    var minX = Math.min(halfW, ww / 2), maxX = Math.max(ww - halfW, ww / 2);
+    var minY = Math.min(halfH, wh / 2), maxY = Math.max(wh - halfH, wh / 2);
+    cam.x = bb.minx + Math.max(minX, Math.min(maxX, cam.x - bb.minx));
+    cam.y = bb.miny + Math.max(minY, Math.min(maxY, cam.y - bb.miny));
   }
   // 运行中每帧：关注点(挂车中心)靠近视口边缘时平滑平移跟随
   function followCamera(dt) {
