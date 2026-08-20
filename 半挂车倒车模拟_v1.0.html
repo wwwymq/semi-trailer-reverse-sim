@@ -5,46 +5,76 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>半挂车倒车模拟 · H5</title>
 <style>
+  :root {
+    --bg: #11151a; --stage-bg: #12161b;
+    --panel: #3a4453; --panel-border: #242c36;
+    --side-label: #7c8894;
+    --btn-bg: rgba(45,52,62,.9); --btn-active: rgba(70,80,95,.95); --btn-text: #fff;
+    --hud-group-bg: rgba(20,24,30,.45); --hud-text: #e8edf2;
+    --overlay-bg: rgba(8,10,14,.82);
+    --panel-box: #1b2129; --panel-box-border: #2c3540;
+    --panel-text: #cdd6df; --panel-dim: #aab4be;
+    --kbd-bg: #2c3540; --kbd-text: #fff;
+    --lv-bg: #3a4453; --lv-border: #333d49; --lv-text: #aab4be; --lv-sel-text: #dfe7ef;
+    --speed-bg: rgba(20,24,30,.55); --speed-text: #cdd6df;
+    --tbtn-bg: rgba(45,52,62,.82);
+    --accent: #ffd24a; --accent2: #7fd1ff; --msg: #7fd1ff;
+  }
+  html[data-theme="day"] {
+    --bg: #dde6ec; --stage-bg: #c9d3db;
+    --panel: #eef3f6; --panel-border: #c3cdd6;
+    --side-label: #5c6c7a;
+    --btn-bg: rgba(255,255,255,.92); --btn-active: rgba(198,212,222,.95); --btn-text: #26323d;
+    --hud-group-bg: rgba(255,255,255,.7); --hud-text: #26323d;
+    --overlay-bg: rgba(205,216,224,.88);
+    --panel-box: #f4f8fa; --panel-box-border: #ccd6dd;
+    --panel-text: #34414d; --panel-dim: #647481;
+    --kbd-bg: #d9e1e7; --kbd-text: #26323d;
+    --lv-bg: #e7edf1; --lv-border: #c7d1d9; --lv-text: #5f6f7d; --lv-sel-text: #fff;
+    --speed-bg: rgba(255,255,255,.75); --speed-text: #34414d;
+    --tbtn-bg: rgba(255,255,255,.88);
+    --accent: #a97b00; --accent2: #1e66b8; --msg: #1e66b8;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #11151a; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
   #app { display: flex; flex-direction: column; height: 100%; }
   #main { display: flex; flex: 1; min-height: 0; }
-  #stage { flex: 1; position: relative; min-width: 0; background: #12161b; }
+  #stage { flex: 1; position: relative; min-width: 0; background: var(--stage-bg); }
   #game { display: block; width: 100%; height: 100%; touch-action: none; }
 
   /* 左侧：转向控制 */
   #leftSide, #rightSide {
     width: 100px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; background: #3a4453; padding: 10px 6px; z-index: 6;
+    gap: 14px; background: var(--panel); padding: 10px 6px; z-index: 6;
   }
-  #leftSide { border-right: 1px solid #242c36; }
-  #rightSide { border-left: 1px solid #242c36; }
-  .side-label { font-size: 11px; color: #7c8894; letter-spacing: 2px; user-select: none; }
+  #leftSide { border-right: 1px solid var(--panel-border); }
+  #rightSide { border-left: 1px solid var(--panel-border); }
+  .side-label { font-size: 11px; color: var(--side-label); letter-spacing: 2px; user-select: none; }
   .btn {
-    width: 72px; height: 72px; border-radius: 18px; border: none; color: #fff; font-size: 28px;
-    background: rgba(45,52,62,.9); box-shadow: 0 4px 0 rgba(0,0,0,.35); user-select: none;
+    width: 72px; height: 72px; border-radius: 18px; border: none; color: var(--btn-text); font-size: 28px;
+    background: var(--btn-bg); box-shadow: 0 4px 0 rgba(0,0,0,.35); user-select: none;
     display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px);
     transition: transform .05s, background .1s; touch-action: none; cursor: pointer;
   }
-  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: rgba(70,80,95,.95); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: var(--btn-active); }
   .btn.fwd { background: rgba(46,204,113,.88); font-size: 17px; font-weight: 800; }
   .btn.rev { background: rgba(255,91,91,.88); font-size: 17px; font-weight: 800; }
 
   /* 底栏：提示 + 限速 */
   #footer {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 6px 14px; background: #3a4453; border-top: 1px solid #242c36; z-index: 6; flex-wrap: wrap;
+    padding: 6px 14px; background: var(--panel); border-top: 1px solid var(--panel-border); z-index: 6; flex-wrap: wrap;
   }
-  .hint { color: #ffd24a; font-size: 13px; text-align: center; flex: 1; min-width: 120px; user-select: none; }
+  .hint { color: var(--accent); font-size: 13px; text-align: center; flex: 1; min-width: 120px; user-select: none; }
 
   /* HUD */
   #hud {
     display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between;
-    padding: 8px 12px; color: #e8edf2; font-size: 13px; background: #3a4453; border-bottom: 1px solid #242c36;
+    padding: 8px 12px; color: var(--hud-text); font-size: 13px; background: var(--panel); border-bottom: 1px solid var(--panel-border);
     z-index: 5; pointer-events: none;
   }
-  .hud-group { display: flex; gap: 14px; align-items: center; background: rgba(20,24,30,.45); padding: 6px 12px; border-radius: 10px; backdrop-filter: blur(4px); }
-  .hud-item b { color: #ffd24a; font-variant-numeric: tabular-nums; }
+  .hud-group { display: flex; gap: 14px; align-items: center; background: var(--hud-group-bg); padding: 6px 12px; border-radius: 10px; backdrop-filter: blur(4px); }
+  .hud-item b { color: var(--accent); font-variant-numeric: tabular-nums; }
   .gear { font-weight: 800; font-size: 16px; padding: 2px 10px; border-radius: 6px; }
   .gear.F { background: #2ecc71; color: #04210f; }
   .gear.R { background: #ff5b5b; color: #2a0000; }
@@ -52,24 +82,24 @@
 
   /* 遮罩/弹窗 */
   #overlay {
-    position: fixed; inset: 0; background: rgba(8,10,14,.82); color: #eef3f8; z-index: 20;
+    position: fixed; inset: 0; background: var(--overlay-bg); color: #eef3f8; z-index: 20;
     display: flex; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(3px);
   }
   #overlay.hidden { display: none; }
   .panel {
-    background: #1b2129; border: 1px solid #2c3540; border-radius: 18px; padding: 22px 20px; max-width: 460px; width: 100%;
+    background: var(--panel-box); border: 1px solid var(--panel-box-border); border-radius: 18px; padding: 22px 20px; max-width: 460px; width: 100%;
     max-height: calc(100vh - 32px); overflow-y: auto;
     box-shadow: 0 20px 60px rgba(0,0,0,.5);
   }
-  .panel h1 { font-size: 22px; margin-bottom: 6px; color: #ffd24a; }
-  .panel h2 { font-size: 18px; margin-bottom: 10px; color: #7fd1ff; }
-  .panel p, .panel li { font-size: 14px; line-height: 1.7; color: #cdd6df; }
+  .panel h1 { font-size: 22px; margin-bottom: 6px; color: var(--accent); }
+  .panel h2 { font-size: 18px; margin-bottom: 10px; color: var(--accent2); }
+  .panel p, .panel li { font-size: 14px; line-height: 1.7; color: var(--panel-text); }
   .panel ul { padding-left: 18px; margin: 8px 0; }
-  .panel .kbd { background:#2c3540; padding:1px 7px; border-radius:5px; font-size:12px; color:#fff; }
+  .panel .kbd { background: var(--kbd-bg); padding:1px 7px; border-radius:5px; font-size:12px; color: var(--kbd-text); }
   .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; margin: 16px 0; }
   .lv {
-    text-align: center; padding: 12px 4px; border-radius: 12px; background: #3a4453; border: 1px solid #333d49;
-    cursor: pointer; transition: .15s; pointer-events: auto; overflow: hidden; position: relative;
+    text-align: center; padding: 12px 4px; border-radius: 12px; background: var(--lv-bg); border: 1px solid var(--lv-border);
+    cursor: pointer; transition: .15s; pointer-events: auto; overflow: hidden; position: relative; color: var(--panel-text);
   }
   .lv .delx {
     position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; line-height: 20px;
@@ -78,23 +108,23 @@
   }
   .lv .delx:hover { background: #ff4040; }
   .lv:hover, .lv.sel { background: #2f6df0; border-color: #2f6df0; }
-  .lv b { display: block; font-size: 16px; }
-  .lv span { font-size: 11px; color: #aab4be; }
-  .lv:hover span, .lv.sel span { color: #dfe7ef; }
+  .lv b { display: block; font-size: 16px; color: var(--panel-text); }
+  .lv span { font-size: 11px; color: var(--lv-text); }
+  .lv:hover span, .lv.sel span { color: var(--lv-sel-text); }
   .start-btn {
     width: 100%; padding: 14px; border: none; border-radius: 12px; background: #2ecc71; color: #04210f;
     font-size: 17px; font-weight: 800; cursor: pointer; pointer-events: auto; margin-top: 6px;
   }
   .start-btn:active { transform: scale(.98); }
   #winPanel { display: none; }
-  .stars { font-size: 30px; color: #ffd24a; text-align: center; margin: 8px 0 4px; letter-spacing: 4px; }
+  .stars { font-size: 30px; color: var(--accent); text-align: center; margin: 8px 0 4px; letter-spacing: 4px; }
   /* 限速滑动条（底栏，水平） */
   #speedBox {
     display: flex; align-items: center; gap: 8px; flex-shrink: 0;
-    background: rgba(20,24,30,.55); padding: 6px 12px; border-radius: 10px;
-    color: #cdd6df; font-size: 13px;
+    background: var(--speed-bg); padding: 6px 12px; border-radius: 10px;
+    color: var(--speed-text); font-size: 13px;
   }
-  #speedBox b { color: #ffd24a; font-variant-numeric: tabular-nums; }
+  #speedBox b { color: var(--accent); font-variant-numeric: tabular-nums; }
   .sliderWrap { width: 130px; display: flex; align-items: center; }
   #speedSlider {
     -webkit-appearance: none; appearance: none; width: 130px; height: 6px;
@@ -111,10 +141,10 @@
   /* 返回 / 重开 并入顶栏右侧，不再绝对定位，避免遮挡状态 */
   .hud-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
   .hud-actions { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
-  .tbtn { padding: 8px 14px; border: none; border-radius: 10px; color: #e8edf2; font-size: 14px; font-weight: 700;
-    background: rgba(45,52,62,.82); box-shadow: 0 3px 0 rgba(0,0,0,.35); user-select: none; cursor: pointer;
+  .tbtn { padding: 8px 14px; border: none; border-radius: 10px; color: var(--hud-text); font-size: 14px; font-weight: 700;
+    background: var(--tbtn-bg); box-shadow: 0 3px 0 rgba(0,0,0,.35); user-select: none; cursor: pointer;
     backdrop-filter: blur(3px); pointer-events: auto; }
-  .tbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: rgba(70,80,95,.95); }
+  .tbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); background: var(--btn-active); }
 
   @media (max-width: 760px) {
     #leftSide, #rightSide { width: 72px; }
@@ -144,6 +174,7 @@
       </div>
       <div class="hud-actions">
         <button class="tbtn" id="bBack">← 返回</button>
+        <button class="tbtn" id="bTheme" title="切换白天/夜间">🌞</button>
         <button class="tbtn" id="bResetTop">↺ 重开</button>
       </div>
     </div>
@@ -179,7 +210,7 @@
 
 <div id="overlay">
   <div class="panel" id="startPanel">
-    <h1>🚚 半挂车倒车模拟</h1>
+    <h1 style="display:flex;justify-content:space-between;align-items:center;gap:8px;">🚚 半挂车倒车模拟 <button class="tbtn" id="themeBtn" title="切换白天/夜间" style="font-size:12px;padding:6px 10px;">🌙 夜间</button></h1>
     <p>把挂车倒进黄色虚线车位。半挂车倒车时挂车会<strong>反向甩尾</strong>——这是最难的地方，慢慢来。</p>
     <div class="levels" id="levelSel"></div>
     <ul>
@@ -193,7 +224,7 @@
       <button class="tbtn" id="deleteLevelBtn" style="flex:1;">🗑 删除关卡</button>
       <input type="file" id="fileInput" accept=".json,application/json" style="display:none" />
     </div>
-    <div id="importMsg" style="font-size:12px;color:#7fd1ff;text-align:center;min-height:18px;margin-top:6px;"></div>
+    <div id="importMsg" style="font-size:12px;color:var(--msg);text-align:center;min-height:18px;margin-top:6px;"></div>
   </div>
 
   <div class="panel" id="winPanel">
@@ -228,6 +259,22 @@
 
   // ---------- 世界参数（单位：米）----------
   var WORLD_W = 40, WORLD_H = 58;
+
+  // ---------- 白天/夜间主题 ----------
+  var THEMES = {
+    night: { wall: "#0d1114", ground: "#51606f", grid: "rgba(255,255,255,0.15)", fence: "#8b98a8", ghost: "#dfe4ea", ghostEdge: "#9aa3ad" },
+    day:   { wall: "#c3ccd4", ground: "#e9edf0", grid: "rgba(30,50,70,0.16)",  fence: "#5a6a78", ghost: "#465660", ghostEdge: "#33404a" }
+  };
+  var theme = "night";
+  function applyTheme(t) {
+    if (t === "day" || t === "night") theme = t;
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem("ct_theme", theme); } catch (e) {}
+    var tb = document.getElementById("themeBtn");
+    if (tb) tb.textContent = theme === "night" ? "🌞 白天" : "🌙 夜间";
+    var bt = document.getElementById("bTheme");
+    if (bt) bt.textContent = theme === "night" ? "🌞" : "🌙";
+  }
   var TR = {                 // 牵引车（车头）
     L: 4.0,                  // 轴距（后轴->前轴）
     d1: 0.7,                 // 后轴 -> 第五轮(牵引销) 距离
@@ -625,23 +672,23 @@
     var lvl = LEVELS[curLevel];
     var bound = (lvl.boundary && lvl.boundary.length >= 3)
       ? lvl.boundary : [[0,0],[WORLD_W,0],[WORLD_W,WORLD_H],[0,WORLD_H]];
-    // 外部墙（深色铺满）
-    ctx.fillStyle = "#0d1114"; ctx.fillRect(0, 0, cw, ch);
-    // 内部地面（提亮，与外部形成对比）
+    // 外部墙（主题色铺满）
+    ctx.fillStyle = THEMES[theme].wall; ctx.fillRect(0, 0, cw, ch);
+    // 内部地面（与外部形成对比）
     ctx.beginPath(); polyPathScreen(bound);
-    ctx.fillStyle = "#51606f"; ctx.fill();
+    ctx.fillStyle = THEMES[theme].ground; ctx.fill();
 
     // 网格（裁剪在边界内）
     ctx.save();
     ctx.beginPath(); polyPathScreen(bound); ctx.clip();
-    ctx.strokeStyle = "rgba(255,255,255,0.15)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = THEMES[theme].grid; ctx.lineWidth = 1;
     for (var gx = 0; gx <= WORLD_W; gx += 5) { var a = W2S(gx,0), b = W2S(gx,WORLD_H); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
     for (var gy = 0; gy <= WORLD_H; gy += 5) { var c1 = W2S(0,gy), d1 = W2S(WORLD_W,gy); ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(d1.x,d1.y); ctx.stroke(); }
     ctx.restore();
 
     // 外墙描边
     ctx.beginPath(); polyPathScreen(bound);
-    ctx.lineWidth = 4; ctx.strokeStyle = "#8b98a8"; ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = THEMES[theme].fence; ctx.stroke();
 
     // 车位
     drawBay();
@@ -757,7 +804,7 @@
     // 挂车轮廓
     ctx.beginPath();
     for (var i = 0; i < 4; i++) { var p = W2S(trailer[i].x, trailer[i].y); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
-    ctx.closePath(); ctx.strokeStyle = "#dfe4ea"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.closePath(); ctx.strokeStyle = THEMES[theme].ghost; ctx.lineWidth = 1.5; ctx.stroke();
     // 车头轮廓
     ctx.beginPath();
     for (var j = 0; j < 4; j++) { var q = W2S(cab[j].x, cab[j].y); if (j === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); }
@@ -773,7 +820,7 @@
     var s = state, sc = cam.scale;
     var c = truckCorners();
     // 挂车
-    drawBody(c.trailer, "#dfe4ea", "#9aa3ad", TL.d2, TL.w);
+    drawBody(c.trailer, THEMES[theme].ghost, THEMES[theme].ghostEdge, TL.d2, TL.w);
     // 牵引车头
     var fx = s.x + TR.Lf * Math.cos(s.th1), fy = s.y + TR.Lf * Math.sin(s.th1);
     var cab = corners((s.x+fx)/2, (s.y+fy)/2, s.th1, TR.Lf, TR.w);
@@ -925,6 +972,9 @@
   });
 
   document.getElementById("bResetTop").addEventListener("click", function(){ if (running) resetState(); });
+  // 白天/夜间切换（开始面板 + HUD 两个按钮）
+  document.getElementById("themeBtn").addEventListener("click", function(){ applyTheme(theme === "night" ? "day" : "night"); });
+  document.getElementById("bTheme").addEventListener("click", function(){ applyTheme(theme === "night" ? "day" : "night"); });
 
   // 限速滑动条：实时控制最高速度（倒车限速 = 前进的 65%）
   var speedSlider = document.getElementById("speedSlider");
@@ -1075,6 +1125,8 @@
   });
 
   // 初始
+  try { var stt = localStorage.getItem("ct_theme"); if (stt === "day" || stt === "night") theme = stt; } catch (e) {}
+  applyTheme(theme);
   resetState();
   requestAnimationFrame(loop);
 })();
