@@ -78,6 +78,13 @@
     display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.5);
   }
   .lv .delx:hover { background: #ff4040; }
+  .lv .chk {
+    position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; line-height: 18px;
+    border-radius: 5px; background: #26303c; border: 1.5px solid #7fd1ff; color: #fff;
+    font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,.5); transition: .15s;
+  }
+  .lv .chk.on { background: #2ecc71; border-color: #2ecc71; }
   .lv:hover, .lv.sel { background: #2f6df0; border-color: #2f6df0; }
   .lv b { display: block; font-size: 16px; }
   .lv span { font-size: 11px; color: #aab4be; }
@@ -246,6 +253,8 @@
   .imp-item { text-align: center; padding: 10px 6px; border-radius: 10px; background: #3a4453;
     border: 1px solid #333d49; cursor: pointer; font-size: 12px; color: #cdd6df; user-select: none; transition: .12s; }
   .imp-item:hover { background: #2f6df0; border-color: #2f6df0; color: #fff; }
+  .imp-item.sel { background: #2ecc71; border-color: #2ecc71; color: #04210f; font-weight: 700; }
+  .imp-item.sel:hover { background: #27ae60; color: #04210f; }
 
   /* 单文件整合视图 */
   #gameView, #editorView { height: 100%; }
@@ -319,7 +328,7 @@
     <button class="start-btn" id="gModBtn" style="background:#3a4452;color:#fff;margin-top:8px;">✏️ 修改自定义关卡</button>
     <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
       <button class="tbtn" id="gImportBtn" style="flex:1;">📂 导入关卡</button>
-      <button class="tbtn" id="gExportBtn" style="flex:1;">📤 导出全部</button>
+      <button class="tbtn" id="gExportBtn" style="flex:1;">📤 导出关卡</button>
       <button class="tbtn" id="gDeleteLevelBtn" style="flex:1;">🗑 删除关卡</button>
       <input type="file" id="gFileInput" accept=".json,application/json" style="display:none" />
     </div>
@@ -399,8 +408,7 @@
     </div>
     <div class="group">
       <button class="tbtn" id="importBtn">导入</button>
-      <button class="tbtn primary" id="exportBtn">导出JSON</button>
-      <button class="tbtn" id="exportAllBtn" title="导出全部自定义关卡为 JSON 数组">导出全部</button>
+      <button class="tbtn primary" id="exportBtn">导出关卡</button>
       <button class="tbtn" id="testBtn" title="在游戏中测试">▶ 测试</button>
       <button class="tbtn" id="backToGameBtn" title="保存并返回游戏">🏠 返回</button>
       <button class="tbtn" id="cancelBtn" title="不保存返回游戏">✕ 取消</button>
@@ -465,7 +473,20 @@
   </div>
 </div>
 
-
+<!-- 导出关卡面板：勾选 1 个 = 单关 JSON；勾多个 = 关卡数组 JSON -->
+<div id="exportModal" class="modal hidden">
+  <div class="modal-box">
+    <h4 style="margin-bottom:6px;color:#7fd1ff;letter-spacing:1px">导出关卡</h4>
+    <div class="imp-section">
+      <b>勾选要导出的关卡（可多选）</b>
+      <div id="expList" class="imp-grid"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="tbtn primary" id="expGo" style="flex:2">确认导出</button>
+      <button class="tbtn" id="expClose" style="flex:1">取消</button>
+    </div>
+  </div>
+</div>
 
 </div>
 <script>
@@ -2197,9 +2218,19 @@
   function addLevelCard(i) {
     var lv = LEVELS[i];
     var d = document.createElement("div");
-    d.className = "lv" + (i === curLevel ? " sel" : "");
+    d.className = "lv" + (i === curLevel ? " sel" : "") + (exportMode && exportSel[i] ? " exp" : "");
     d.innerHTML = "<b>" + (i + 1) + "</b><span>" + lv.name + "</span>";
-    d.addEventListener("click", function(){ selectLevel(i); });
+    d.addEventListener("click", function(){
+      if (exportMode) { toggleExport(i); return; }
+      selectLevel(i);
+    });
+    // 导出模式：所有关卡右上角显示复选角标（可多选）
+    if (exportMode) {
+      var c = document.createElement("span");
+      c.className = "chk" + (exportSel[i] ? " on" : "");
+      c.textContent = exportSel[i] ? "✓" : "";
+      d.appendChild(c);
+    }
     // 修改模式：自定义/导入关卡(索引>=10)右上角显示 ✏️ 角标
     if (editMode && i >= 10) {
       var mx = document.createElement("span");
@@ -2267,18 +2298,56 @@
     } catch (e) { setImportMsg("导入失败：" + e.message); }
   }
   // 导出全部自定义关卡为 JSON 数组（支持关卡数组格式）
-  function exportAllLevels() {
-    var saved = [];
-    try { saved = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]"); } catch (e) {}
-    if (!Array.isArray(saved) || !saved.length) { setImportMsg("暂无自定义关卡可导出"); return; }
-    var json = JSON.stringify(saved, null, 2);
+  // 导出选择模式：点「导出关卡」进入，卡片显示复选角标 ☐/☑，可多选；再点确认导出
+  // 勾 1 个 = 单关 JSON 对象；勾多个 = 关卡数组 JSON
+  var exportMode = false;
+  var exportSel = {};
+  function toggleExport(i) {
+    exportSel[i] = !exportSel[i];
+    var cards = levelSel.children;
+    if (cards[i]) {
+      cards[i].classList.toggle("exp", exportSel[i]);
+      var chk = cards[i].querySelector(".chk");
+      if (chk) { chk.className = "chk" + (exportSel[i] ? " on" : ""); chk.textContent = exportSel[i] ? "✓" : ""; }
+    }
+    refreshExportBtn();
+  }
+  function refreshExportBtn() {
+    var n = 0; for (var k in exportSel) if (exportSel[k]) n++;
+    document.getElementById("gExportBtn").textContent = exportMode ? (n ? "✓ 确认导出 (" + n + ")" : "✓ 确认导出") : "📤 导出关卡";
+  }
+  function exitExportMode() {
+    if (!exportMode) return;
+    exportMode = false; exportSel = {};
+    refreshExportMode();
+    setImportMsg("");
+  }
+  function refreshExportMode() {
+    levelSel.innerHTML = "";
+    LEVELS.forEach(function (_, j) { addLevelCard(j); });
+    refreshExportBtn();
+  }
+  function doExportSelected() {
+    var picked = [];
+    for (var k in exportSel) if (exportSel[k]) picked.push(LEVELS[+k]);
+    if (!picked.length) { setImportMsg("请先勾选要导出的关卡"); return; }
+    var json, fname;
+    if (picked.length === 1) {
+      json = JSON.stringify(picked[0], null, 2);
+      fname = (picked[0].name || "level").replace(/\s+/g, "_") + ".json";
+    } else {
+      json = JSON.stringify(picked, null, 2);
+      fname = "导出关卡_" + picked.length + "关.json";
+    }
     var blob = new Blob([json], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "自定义关卡_" + saved.length + "关.json";
+    a.download = fname;
     a.click();
     URL.revokeObjectURL(a.href);
-    setImportMsg("已导出 " + saved.length + " 个关卡");
+    var names = picked.map(function (x) { return x.name; });
+    exitExportMode();
+    setImportMsg("已导出 " + picked.length + " 关：" + names.join("、"));
   }
   // 导入的关卡持久化，供编辑器回读重新编辑
   function saveCustomLevel(lvl) {
@@ -2293,8 +2362,17 @@
     } catch (e) {}
   }
   function setImportMsg(m) { document.getElementById("gImportMsg").textContent = m; }
-  document.getElementById("gImportBtn").addEventListener("click", function(){ exitDelMode(); document.getElementById("gFileInput").click(); });
-  document.getElementById("gExportBtn").addEventListener("click", function(){ exitDelMode(); exportAllLevels(); });
+  document.getElementById("gImportBtn").addEventListener("click", function(){ exitDelMode(); exitExportMode(); document.getElementById("gFileInput").click(); });
+  document.getElementById("gExportBtn").addEventListener("click", function(){
+    if (!exportMode) {
+      exitDelMode(); exitEditMode();
+      exportMode = true; exportSel = {};
+      refreshExportMode();
+      setImportMsg("勾选要导出的关卡（可多选），再点「确认导出」");
+    } else {
+      doExportSelected();
+    }
+  });
   document.getElementById("gFileInput").addEventListener("change", function(e){
     if (e.target.files && e.target.files[0]) {
       var r = new FileReader();
@@ -2325,7 +2403,7 @@
     document.getElementById("gOverlay").classList.add("hidden");
     showHint("按住「倒车」慢慢来，蓝色虚线是挂车轨迹");
   }
-  document.getElementById("gStartBtn").addEventListener("click", function(){ exitDelMode(); startGame(); });
+  document.getElementById("gStartBtn").addEventListener("click", function(){ exitDelMode(); exitExportMode(); startGame(); });
   document.getElementById("gHomeBtn").addEventListener("click", function(){
     document.getElementById("gWinPanel").style.display = "none";
     document.getElementById("gStartPanel").style.display = "block";
@@ -2353,6 +2431,7 @@
     document.getElementById("gDeleteLevelBtn").textContent = delMode ? "✓ 完成" : "🗑 删除关卡";
   }
   document.getElementById("gDeleteLevelBtn").addEventListener("click", function () {
+    exitExportMode();
     delMode = !delMode;
     refreshDelMode();
     if (delMode) setImportMsg("点击自定义关卡右上角 ✕ 删除（内置关卡不可删）");
@@ -2391,11 +2470,17 @@
   var gNewBtn = document.getElementById("gNewBtn");
   if (gNewBtn) gNewBtn.addEventListener("click", function(){
     try { localStorage.removeItem("ct_edit_level"); } catch (e) {}
-    exitDelMode(); editMode = false; refreshEditMode();
+    exitDelMode(); exitExportMode(); editMode = false; refreshEditMode();
     if (window.semiSwitch) window.semiSwitch("editor", { newLevel: true });
   });
   // 修改：进入选择模式，点自定义关卡 ✏️ 角标 → 载入编辑器修改
   var editMode = false;
+  function exitEditMode() {
+    if (!editMode) return;
+    editMode = false;
+    refreshEditMode();
+    setImportMsg("");
+  }
   function refreshEditMode() {
     levelSel.innerHTML = "";
     LEVELS.forEach(function (_, j) { addLevelCard(j); });
@@ -2404,7 +2489,7 @@
   var gModBtn = document.getElementById("gModBtn");
   if (gModBtn) gModBtn.addEventListener("click", function(){
     if (LEVELS.length <= 10) { setImportMsg("还没有自定义关卡，先点「➕ 新建自定义关卡」创建"); return; }
-    exitDelMode();
+    exitDelMode(); exitExportMode();
     editMode = !editMode;
     refreshEditMode();
     if (editMode) setImportMsg("点击自定义关卡右上角 ✏️ 选择要修改的关卡（内置关卡不可修改）");
@@ -3627,31 +3712,70 @@
       follow: state.follow
     };
   }
-  function exportJSON() {
-    var lvl = buildLevel();
-    if (!lvl) return;
-    var json = JSON.stringify(lvl, null, 2);
-    var blob = new Blob([json], { type: "application/json" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = (lvl.name || "level").replace(/\s+/g, "_") + ".json";
-    a.click();
-    URL.revokeObjectURL(a.href);
-    setMsg("已导出 " + a.download);
+  // 导出关卡：弹窗列出 当前编辑关 + 内置关 + 本地关，勾选 1 个 = 单关 JSON，多个 = 数组 JSON
+  function openExportModal() {
+    var listEl = document.getElementById("expList");
+    listEl.innerHTML = "";
+    var items = [];
+    // 当前编辑关卡
+    var cur = buildLevel();
+    if (cur && cur.name) items.push({ name: cur.name + "（当前编辑）", data: cur });
+    // 内置关卡
+    BUILTIN_LEVELS.forEach(function (L) { items.push({ name: L.name + "（内置）", data: L }); });
+    // 本地关卡
+    localLevels().forEach(function (s) {
+      var dup = items.some(function (x) { return x.name.indexOf(s.name) === 0; });
+      if (!dup) items.push({ name: s.name + "（本地）", data: s.data });
+    });
+    items.forEach(function (it, idx) {
+      var d = document.createElement("div");
+      d.className = "imp-item" + (idx === 0 ? " sel" : "");
+      d.innerHTML = "<b>" + esc(it.name) + "</b>";
+      d.setAttribute("data-i", idx);
+      d.addEventListener("click", function () {
+        this.classList.toggle("sel");
+      });
+      listEl.appendChild(d);
+    });
+    document.getElementById("exportModal").classList.remove("hidden");
   }
-  // 导出全部自定义关卡为 JSON 数组（支持关卡数组格式）
-  function exportAllJSON() {
-    var saved = [];
-    try { saved = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]"); } catch (e) {}
-    if (!Array.isArray(saved) || !saved.length) { setMsg("暂无自定义关卡可导出"); return; }
-    var json = JSON.stringify(saved, null, 2);
+  function closeExportModal() {
+    document.getElementById("exportModal").classList.add("hidden");
+  }
+  function doExportSelected() {
+    var listEl = document.getElementById("expList");
+    var selEls = listEl.querySelectorAll(".sel");
+    if (!selEls.length) { setMsg("请先勾选要导出的关卡"); return; }
+    var all = [];
+    var cur = buildLevel();
+    if (cur && cur.name) all.push(cur);
+    BUILTIN_LEVELS.forEach(function (L) { all.push(L); });
+    localLevels().forEach(function (s) {
+      var dup = all.some(function (x) { return x.name === s.name; });
+      if (!dup) all.push(s.data);
+    });
+    var picked = [];
+    Array.prototype.forEach.call(selEls, function (el) {
+      var idx = parseInt(el.getAttribute("data-i"), 10);
+      if (all[idx]) picked.push(all[idx]);
+    });
+    var json, fname;
+    if (picked.length === 1) {
+      json = JSON.stringify(picked[0], null, 2);
+      fname = (picked[0].name || "level").replace(/\s+/g, "_") + ".json";
+    } else {
+      json = JSON.stringify(picked, null, 2);
+      fname = "导出关卡_" + picked.length + "关.json";
+    }
     var blob = new Blob([json], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "自定义关卡_" + saved.length + "关.json";
+    a.download = fname;
     a.click();
     URL.revokeObjectURL(a.href);
-    setMsg("已导出 " + saved.length + " 个关卡");
+    var names = picked.map(function (x) { return x.name; });
+    closeExportModal();
+    setMsg("已导出 " + picked.length + " 关：" + names.join("、"));
   }
   function importJSON(file) {
     var reader = new FileReader();
@@ -4890,8 +5014,9 @@
   document.getElementById("finishBtn").addEventListener("click", finishDraft);
   document.getElementById("popBtn").addEventListener("click", popVertex);
   document.getElementById("deleteBtn").addEventListener("click", deleteSelected);
-  document.getElementById("exportBtn").addEventListener("click", exportJSON);
-  document.getElementById("exportAllBtn").addEventListener("click", exportAllJSON);
+  document.getElementById("exportBtn").addEventListener("click", openExportModal);
+  document.getElementById("expGo").addEventListener("click", doExportSelected);
+  document.getElementById("expClose").addEventListener("click", closeExportModal);
   document.getElementById("testBtn").addEventListener("click", testInGame);
   var btg = document.getElementById("backToGameBtn");
   if (btg) btg.addEventListener("click", function(){ if (window.semiSwitch) window.semiSwitch("game", { reloadCustom: true }); });
