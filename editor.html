@@ -183,6 +183,7 @@
     <div class="group">
       <button class="tbtn" id="importBtn">导入</button>
       <button class="tbtn primary" id="exportBtn">导出JSON</button>
+      <button class="tbtn" id="exportAllBtn" title="导出全部自定义关卡为 JSON 数组">导出全部</button>
       <button class="tbtn" id="testBtn" title="在游戏中测试">▶ 测试</button>
     </div>
     <div class="group">
@@ -1470,14 +1471,38 @@
     URL.revokeObjectURL(a.href);
     setMsg("已导出 " + a.download);
   }
+  // 导出全部自定义关卡为 JSON 数组（支持关卡数组格式）
+  function exportAllJSON() {
+    var saved = [];
+    try { saved = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]"); } catch (e) {}
+    if (!Array.isArray(saved) || !saved.length) { setMsg("暂无自定义关卡可导出"); return; }
+    var json = JSON.stringify(saved, null, 2);
+    var blob = new Blob([json], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "自定义关卡_" + saved.length + "关.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setMsg("已导出 " + saved.length + " 个关卡");
+  }
   function importJSON(file) {
     var reader = new FileReader();
     reader.onload = function () {
       try {
         var obj = JSON.parse(reader.result);
-        loadLevel(obj);
+        // 支持关卡数组：JSON 顶层为数组或 {levels:[...]}
+        var list = [];
+        if (Array.isArray(obj)) list = obj;
+        else if (obj && Array.isArray(obj.levels)) list = obj.levels;
+        else list = [obj];
+        if (list.length === 0) { setMsg("JSON 中没有关卡"); return; }
+        loadLevel(list[0]);
         closeImportModal();
-        setMsg("已导入：" + (obj.name || "关卡"));
+        if (list.length > 1) {
+          setMsg("检测到 " + list.length + " 个关卡，已载入第 1 个「" + (list[0].name || "关卡") + "」，其余可逐个导入编辑");
+        } else {
+          setMsg("已导入：" + (list[0].name || "关卡"));
+        }
       } catch (err) { setMsg("JSON 解析失败：" + err.message); }
     };
     reader.readAsText(file);
@@ -1756,6 +1781,7 @@
   document.getElementById("popBtn").addEventListener("click", popVertex);
   document.getElementById("deleteBtn").addEventListener("click", deleteSelected);
   document.getElementById("exportBtn").addEventListener("click", exportJSON);
+  document.getElementById("exportAllBtn").addEventListener("click", exportAllJSON);
   document.getElementById("testBtn").addEventListener("click", testInGame);
   document.getElementById("nameInput").addEventListener("input", function () { state.name = this.value; });
   document.getElementById("importBtn").addEventListener("click", openImportModal);

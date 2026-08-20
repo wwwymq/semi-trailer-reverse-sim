@@ -190,6 +190,7 @@
     <button class="start-btn" id="startBtn">开始游戏</button>
     <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
       <button class="tbtn" id="importBtn" style="flex:1;">📂 导入关卡 JSON</button>
+      <button class="tbtn" id="exportBtn" style="flex:1;">📤 导出全部</button>
       <button class="tbtn" id="deleteLevelBtn" style="flex:1;">🗑 删除关卡</button>
       <input type="file" id="fileInput" accept=".json,application/json" style="display:none" />
     </div>
@@ -1029,18 +1030,44 @@
   LEVELS.forEach(function(_, i){ addLevelCard(i); });
 
   // 导入 / 编辑器联动
+  // 支持 JSON 顶层为数组或 {levels:[...]}，批量载入多关
   function importLevelText(text, fromEditor) {
     try {
       var obj = JSON.parse(text);
-      var lvl = normalizeLevel(obj);
-      if (!lvl.bay) { setImportMsg("缺少车位(bay)定义"); return; }
-      LEVELS.push(lvl);
-      addLevelCard(LEVELS.length - 1);
+      var list = [];
+      if (Array.isArray(obj)) list = obj;
+      else if (obj && Array.isArray(obj.levels)) list = obj.levels;
+      else list = [obj];
+      var ok = 0, names = [];
+      list.forEach(function (item) {
+        var lvl = normalizeLevel(item);
+        if (!lvl.bay) return;
+        var dup = LEVELS.some(function (x) { return x.name === lvl.name; });
+        if (dup) return;
+        LEVELS.push(lvl);
+        addLevelCard(LEVELS.length - 1);
+        saveCustomLevel(lvl);
+        ok++; names.push(lvl.name);
+      });
+      if (ok === 0) { setImportMsg("未载入有效关卡（缺少车位或重复）"); return; }
       selectLevel(LEVELS.length - 1);
-      setImportMsg("已载入：" + lvl.name);
-      saveCustomLevel(lvl);
+      setImportMsg("已载入 " + ok + " 关：" + names.join("、"));
       if (fromEditor) { document.getElementById("overlay").classList.remove("hidden"); }
     } catch (e) { setImportMsg("导入失败：" + e.message); }
+  }
+  // 导出全部自定义关卡为 JSON 数组（支持关卡数组格式）
+  function exportAllLevels() {
+    var saved = [];
+    try { saved = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]"); } catch (e) {}
+    if (!Array.isArray(saved) || !saved.length) { setImportMsg("暂无自定义关卡可导出"); return; }
+    var json = JSON.stringify(saved, null, 2);
+    var blob = new Blob([json], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "自定义关卡_" + saved.length + "关.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setImportMsg("已导出 " + saved.length + " 个关卡");
   }
   // 导入的关卡持久化，供编辑器回读重新编辑
   function saveCustomLevel(lvl) {
@@ -1056,6 +1083,7 @@
   }
   function setImportMsg(m) { document.getElementById("importMsg").textContent = m; }
   document.getElementById("importBtn").addEventListener("click", function(){ exitDelMode(); document.getElementById("fileInput").click(); });
+  document.getElementById("exportBtn").addEventListener("click", function(){ exitDelMode(); exportAllLevels(); });
   document.getElementById("fileInput").addEventListener("change", function(e){
     if (e.target.files && e.target.files[0]) {
       var r = new FileReader();
