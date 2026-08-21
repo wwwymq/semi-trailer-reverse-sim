@@ -2806,7 +2806,7 @@
     if (!(nT >= 0 && nT <= 5)) nT = v.N;
     var units = [];
     var pfY = d1;  // 第五轮（首节前铰点），纵向绘制：车头朝上，挂车依次向下延伸
-    units.push({ cx: 0, cy: pfY / 2, ang: Math.PI / 2, L: Lf, W: wCab, type: "cab", front: { x: 0, y: pfY } });
+    units.push({ cx: 0, cy: pfY / 2, ang: Math.PI / 2, L: Lf, W: wCab, type: "cab", front: { x: 0, y: pfY }, tail: { x: 0, y: (pfY - Lf) / 2 } });
     for (var i = 1; i <= nT; i++) {
       var ccy = pfY - (d2 / 2), ry = pfY - d2;
       units.push({ cx: 0, cy: ccy, ang: Math.PI / 2, L: d2, W: wTrail, type: "trailer", front: { x: 0, y: pfY } });
@@ -2874,8 +2874,12 @@
         drawAx(uu2.front.x, uu2.front.y - 0.75 * uu2.L, uu2.W);
       }
     }
-    var hs = P({ x: 0, y: d1 });
-    ePctx.fillStyle = "#222"; ePctx.beginPath(); ePctx.arc(hs.x, hs.y, 4, 0, 7); ePctx.fill();
+    // 铰链：连接杆（车头内）到车头后端，圆点画在车头后端（可见）
+    var hs = P(units[0].front);
+    var cT = P(units[0].tail);
+    ePctx.strokeStyle = "#4a5560"; ePctx.lineWidth = 3;
+    ePctx.beginPath(); ePctx.moveTo(hs.x, hs.y); ePctx.lineTo(cT.x, cT.y); ePctx.stroke();
+    ePctx.fillStyle = "#222"; ePctx.beginPath(); ePctx.arc(cT.x, cT.y, 4, 0, 7); ePctx.fill();
   }
   function fillEVehInputs() {
     var v = effectiveVehicle();

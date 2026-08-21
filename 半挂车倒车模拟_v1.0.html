@@ -1921,18 +1921,21 @@
       var u = units[i];
       var cs = corners(u.cx, u.cy, u.ang, u.L, u.W);
       drawBody(cs, "#dfe4ea", "#9aa3ad", u.L, u.W);
-      // 挂车车轮：尾端双后桥（不超出车厢）
+      // 挂车车轮：每节前 1/4 + 后 3/4 两组轴（与预览一致，均匀分布不显乱）
       var halfW = u.W / 2 - 0.05;
-      drawAxle(u.tail.x + 0.8 * Math.cos(u.ang), u.tail.y + 0.8 * Math.sin(u.ang), u.ang, halfW, 0.9, 0.45);
-      drawAxle(u.tail.x + 2.1 * Math.cos(u.ang), u.tail.y + 2.1 * Math.sin(u.ang), u.ang, halfW, 0.9, 0.45);
+      drawAxle(u.front.x - 0.25 * u.L * Math.cos(u.ang), u.front.y - 0.25 * u.L * Math.sin(u.ang), u.ang, halfW, 0.9, 0.45);
+      drawAxle(u.front.x - 0.75 * u.L * Math.cos(u.ang), u.front.y - 0.75 * u.L * Math.sin(u.ang), u.ang, halfW, 0.9, 0.45);
     }
     // 牵引车头
     var cab = units[0];
     var ccs = corners(cab.cx, cab.cy, cab.ang, cab.L, cab.W);
     drawBody(ccs, "#e23b3b", "#9c1f1f", cab.L, cab.W);
-    // 第五轮连接
+    // 第五轮连接：连接杆（车头内）到车头后端，铰链圆点画在车头后端（可见）
     var hS = W2S(cab.front.x, cab.front.y);
-    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS.x, hS.y, 4, 0, 7); ctx.fill();
+    var cT = W2S(cab.tail.x, cab.tail.y);
+    ctx.strokeStyle = "#4a5560"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(hS.x, hS.y); ctx.lineTo(cT.x, cT.y); ctx.stroke();
+    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(cT.x, cT.y, 4, 0, 7); ctx.fill();
     // 车头车轮：可视轴距 = 物理轴距 L，轮心均在车厢内
     var th0 = s.th[0];
     var halfW1 = TR.w / 2 - 0.05;
@@ -2369,8 +2372,12 @@
         drawAx(uu2.front.x, uu2.front.y - 0.75 * uu2.L, uu2.W);
       }
     }
+    // 铰链：连接杆（车头内）到车头后端，圆点画在车头后端（可见）
     var hs = P(units[0].front);
-    pctx.fillStyle = "#222"; pctx.beginPath(); pctx.arc(hs.x, hs.y, 4, 0, 7); pctx.fill();
+    var cT = P(units[0].tail);
+    pctx.strokeStyle = "#4a5560"; pctx.lineWidth = 3;
+    pctx.beginPath(); pctx.moveTo(hs.x, hs.y); pctx.lineTo(cT.x, cT.y); pctx.stroke();
+    pctx.fillStyle = "#222"; pctx.beginPath(); pctx.arc(cT.x, cT.y, 4, 0, 7); pctx.fill();
   }
   [vehLf, vehWCab, vehL, vehD1, vehD2, vehWTrail, vehTrailers].forEach(function (el) {
     el.addEventListener("input", function () { drawPreviewRig(); });
