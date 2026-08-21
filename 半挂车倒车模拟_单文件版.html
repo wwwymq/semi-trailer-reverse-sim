@@ -63,18 +63,78 @@
     margin: auto;
     box-shadow: 0 20px 60px rgba(0,0,0,.5);
   }
-  /* 车辆参数弹窗 */
-  .modal-mask {
-    position: fixed; inset: 0; z-index: 30; background: rgba(8,10,14,.72);
-    display: flex; align-items: flex-start; justify-content: center; padding: 20px;
-    overflow-y: auto; backdrop-filter: blur(2px);
+  /* 车辆参数设置：完全照抄游戏运行界面（#gApp 三段式），不是对话框 */
+  #gVehicleModal {
+    position: fixed; inset: 0; z-index: 30; background: #11151a;
+    display: flex; flex-direction: column; overflow: hidden;
+    color: #e8edf2;
   }
-  .modal-mask.hidden { display: none; }
-  .modal {
-    background: #1b2129; border: 1px solid #2c3540; border-radius: 16px; padding: 16px 16px;
-    width: 100%; max-width: 520px; margin: auto; box-shadow: 0 20px 60px rgba(0,0,0,.55);
+  #gVehicleModal.hidden { display: none; }
+  /* form 作为 #gVehicleModal 的 flex 子项填满，避免 display:contents 的不确定行为 */
+  #gVehForm { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  /* 顶栏：完全照抄 #gHud（游戏 HUD 条） */
+  .gv-top {
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between;
+    align-items: center; padding: 8px 12px; color: #e8edf2; font-size: 13px;
+    background: #3a4453; border-bottom: 1px solid #242c36; z-index: 5; flex: none;
   }
-  .modal h2 { font-size: 20px; margin-bottom: 4px; color: #ffd24a; }
+  .gv-head { display: flex; gap: 14px; align-items: center; background: rgba(20,24,30,.45); padding: 6px 12px; border-radius: 10px; backdrop-filter: blur(4px); }
+  .gv-title { color: #ffd24a; font-size: 15px; font-weight: 700; }
+  .gv-sub { color: #9aa7b4; font-size: 12px; }
+  /* 主体：用 grid 自绘布局（grid 1fr 强制填满，比 flex 更可靠） */
+  .gv-body {
+    display: grid; grid-template-columns: minmax(0, 1fr) 150px;
+    flex: 1; min-height: 0;
+  }
+  /* 左侧字段：占第一列全部宽度 */
+  .gv-left {
+    background: #3a4453; padding: 10px 14px;
+    overflow-y: auto; border-right: 1px solid #242c36;
+    min-width: 0;
+  }
+  /* 右侧预览：固定第二列 150px */
+  .gv-right {
+    background: #12161b;
+    display: flex; align-items: center; justify-content: center;
+    min-width: 0;
+  }
+  /* 底栏：完全照抄 #gFooter */
+  .gv-bottom {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 6px 14px; background: #3a4453; border-top: 1px solid #242c36; z-index: 6;
+    flex: none; flex-wrap: wrap;
+  }
+  .gv-bottom .gv-msg { color: #ffb454; font-size: 12px; text-align: center; flex: 1; min-height: 16px; }
+  .gv-bottom .gv-actions { display: flex; gap: 10px; }
+  .gv-bottom .gv-actions .tbtn { width: 160px; height: 44px; font-size: 14px; }
+  /* 字段表单在深色面板上的可读性 */
+  .gv-left .vm-field label { color: #ffd24a; font-size: 13px; margin-bottom: 5px; }
+  .gv-left .vm-group-title { color: #7fd1ff; margin: 12px 0 8px; padding-left: 8px; border-left: 3px solid #2f6df0; font-size: 12px; letter-spacing: .5px; }
+  /* 输入框适配游戏面板深色背景；.vm-box 已 flex:1，输入框 width:100% 填满整行空白 */
+  .gv-left input[type="number"] {
+    background: #232b35; border-color: #2a323c; color: #e8edf2;
+  }
+  .gv-left input[type="number"]:focus { border-color: #2f6df0; box-shadow: 0 0 0 2px rgba(47,109,240,.25); }
+  .gv-left .vm-step { background: #2c3540; border-color: #2a323c; }
+  /* 颜色选择器：紧凑固定宽度，不拉伸；色块铺满整个容器，视觉对称和谐 */
+  .gv-left .vm-color {
+    background: #232b35; border-color: #2a323c; width: 80px; max-width: 80px;
+    flex: none; height: 38px; padding: 0; border-radius: 10px;
+  }
+  .gv-left .vm-color::-webkit-color-swatch-wrapper { padding: 0; }
+  .gv-left .vm-color::-webkit-color-swatch { border: none; border-radius: 9px; }
+  /* 挂车每节颜色：小色块同样铺满、对称 */
+  .gv-left .vm-color-sm { width: 40px; height: 38px; flex: none; padding: 0; }
+  .gv-left .vm-color-sm::-webkit-color-swatch-wrapper { padding: 0; }
+  .gv-left .vm-color-sm::-webkit-color-swatch { border: none; border-radius: 8px; }
+  /* 自绘：用 grid 强制行结构，[−按钮 | 输入框填满 | +按钮 | 单位]，grid 的 1fr 真正撑满 */
+  .gv-left .vm-field { width: 100%; box-sizing: border-box; }
+  .gv-left .vm-input-wrap {
+    display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px auto;
+    gap: 6px; align-items: center; width: 100%; box-sizing: border-box;
+  }
+  /* 预览画布：填满整个预览列（高度充满空间），浅色背景保留以便看清车辆模型 */
+  #gVehPreview { display: block; width: 100%; height: 100%; background: #e8ecef; border-radius: 6px; }
   .vm-hint { font-size: 12px; color: #9aa7b4; margin-bottom: 14px; }
   .vm-form { margin: 0; }
   .vm-group { margin-bottom: 4px; }
@@ -243,10 +303,11 @@
   .tbtn.warn { background: #ff7043; color: #2a0e00; }
   .tbtn:disabled { opacity: .4; cursor: not-allowed; }
   .tool-btn { padding: 7px 10px; font-size: 12px; }
-  input[type=number] { width: 56px; padding: 5px; border-radius: 6px; border: 1px solid #2a323c;
+  /* 编辑器工具栏内的 input 紧凑样式；限定在 #editorView，避免影响车辆设置等其它模块 */
+  #editorView input[type=number] { width: 56px; padding: 5px; border-radius: 6px; border: 1px solid #2a323c;
     background: #0f141a; color: #e8edf2; font-size: 13px; }
-  input[type=text] { padding: 5px 8px; border-radius: 6px; border: 1px solid #2a323c; background: #0f141a; color: #e8edf2; }
-  input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid #2a323c; border-radius: 6px; background: #0f141a; cursor: pointer; }
+  #editorView input[type=text] { padding: 5px 8px; border-radius: 6px; border: 1px solid #2a323c; background: #0f141a; color: #e8edf2; }
+  #editorView input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid #2a323c; border-radius: 6px; background: #0f141a; cursor: pointer; }
 
   /* 主区三栏 */
   #main { display: flex; flex: 1; min-height: 0; }
@@ -435,41 +496,53 @@
     <button class="start-btn" id="gHomeBtn" style="background:#3a4452;color:#fff;margin-top:10px;">返回主页</button>
   </div>
 
-  <!-- 车辆参数设置弹窗 -->
-  <div id="gVehicleModal" class="modal-mask hidden">
-    <div class="modal">
-      <form class="vm-form" id="gVehForm" onsubmit="return false;">
-        <div class="vm-head">🚛 车辆参数 <span class="vm-sub">每节可独立定义长宽与颜色</span></div>
-        <div class="vm-body">
-          <div class="vm-list">
-            <div class="vm-group">
-              <div class="vm-group-title">牵引车头</div>
-              <div class="vm-field"><label for="gVehLf">车头长度(后轴→前端)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-              <div class="vm-field"><label for="gVehWCab">车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-              <div class="vm-field"><label for="gVehL">轴距（后轴 → 前轴）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-              <div class="vm-field"><label for="gVehD1">第五轮偏置(向后为正)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehD1" step="0.1" min="-5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-              <div class="vm-field"><label for="gVehCabColor">车头颜色</label><div class="vm-input-wrap"><input type="color" id="gVehCabColor" class="vm-color" value="#e23b3b" /></div></div>
-            </div>
-            <div class="vm-group">
-              <div class="vm-group-title">挂车（逐节定义）</div>
-              <div class="vm-field"><label for="gVehTrailers">挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-              <div id="gVehTrailerFields"></div>
-            </div>
-          </div>
-          <div class="vm-preview-col">
-            <div class="vm-preview-label">车辆模型</div>
-            <canvas id="gVehPreview" class="vm-preview"></canvas>
-          </div>
-        </div>
-        <div class="vm-btns">
-          <button class="tbtn" id="gVehReset" type="button" style="flex:1">↺ 恢复默认</button>
-          <button class="tbtn" id="gVehClose" type="button" style="flex:1">✕ 关闭</button>
-          <button class="tbtn primary" id="gVehSave" type="submit" style="flex:1">✓ 保存</button>
-        </div>
-        <div class="vm-msg" id="gVehMsg"></div>
-      </form>
+  <!-- 车辆参数设置已移至 #gOverlay 外部（避免主页面板叠加与滚动） -->
+</div>
+
+<!-- 车辆参数设置：完全照抄游戏运行界面 #gApp 三段式（顶栏HUD / 主体两栏 / 底栏）。与 #gOverlay 同级，独立全屏 -->
+<div id="gVehicleModal" class="hidden">
+  <!-- form 仅为携带 id="gVehForm"：隐藏原生 spinner 的 CSS 与自定义步进的 JS 都依赖此 id；display:contents 不参与布局 -->
+  <form id="gVehForm" onsubmit="return false;">
+  <!-- 顶栏（照抄 #gHud） -->
+  <div class="gv-top">
+    <div class="gv-head">
+      <div class="gv-title">🚛 车辆参数</div>
+      <div class="gv-sub">每节可独立定义长宽与颜色</div>
+    </div>
+    <button class="tbtn" id="gVehClose" type="button">✕ 关闭</button>
+  </div>
+  <!-- 主体（照抄 #gMain） -->
+  <div class="gv-body">
+    <!-- 左侧字段（照抄 #gLeftSide 配色） -->
+    <div class="gv-left">
+      <div class="vm-group">
+        <div class="vm-group-title">牵引车头</div>
+        <div class="vm-field"><label for="gVehLf">车头长度(后轴→前端)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehWCab">车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehL">轴距（后轴 → 前轴）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehD1">第五轮偏置(向后为正)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehD1" step="0.1" min="-5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehCabColor">车头颜色</label><input type="color" id="gVehCabColor" class="vm-color" value="#e23b3b" /></div>
+      </div>
+      <div class="vm-group">
+        <div class="vm-group-title">挂车（逐节定义）</div>
+        <div class="vm-field"><label for="gVehTrailers">挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div id="gVehTrailerFields"></div>
+      </div>
+    </div>
+    <!-- 右侧预览（照抄 #gStage 配色） -->
+    <div class="gv-right">
+      <canvas id="gVehPreview"></canvas>
     </div>
   </div>
+  <!-- 底栏（照抄 #gFooter） -->
+  <div class="gv-bottom">
+    <span class="gv-msg" id="gVehMsg"></span>
+    <div class="gv-actions">
+      <button class="tbtn" id="gVehReset" type="button">↺ 恢复默认</button>
+      <button class="tbtn primary" id="gVehSave" type="submit">✓ 保存</button>
+    </div>
+  </div>
+  </form>
 </div>
 
 
@@ -2823,12 +2896,20 @@
   }
   function openVehicleModal() {
     exitDelMode(); exitExportMode();
+    // 隐藏主页 overlay，否则主页面板会在下方露出 + 它的 overflow-y:auto 会产生滚动条
+    var gOverlay = document.getElementById("gOverlay");
+    if (gOverlay) gOverlay.classList.add("hidden");
     fillVehicleInputs();
     vehicleModal.classList.remove("hidden");
     sizeVehPreview();
     drawPreviewRig();
   }
-  function closeVehicleModal() { vehicleModal.classList.add("hidden"); }
+  function closeVehicleModal() {
+    vehicleModal.classList.add("hidden");
+    // 恢复主页 overlay 显示，回到主页
+    var gOverlay = document.getElementById("gOverlay");
+    if (gOverlay) gOverlay.classList.remove("hidden");
+  }
   function saveVehicleConfig() {
     var Lf = parseFloat(vehLf.value), wCab = parseFloat(vehWCab.value), L = parseFloat(vehL.value),
         d1 = parseFloat(vehD1.value), nT = parseInt(vehTrailers.value, 10);
