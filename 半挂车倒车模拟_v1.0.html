@@ -148,6 +148,7 @@
     font-size: 17px; font-weight: 800; cursor: pointer; pointer-events: auto; margin-top: 6px;
   }
   .start-btn:active { transform: scale(.98); }
+  .start-btn.accent { background: #d6a552; color: #241a05; }
   #winPanel { display: none; }
   .stars { font-size: 30px; color: #ffd24a; text-align: center; margin: 8px 0 4px; letter-spacing: 4px; }
   /* 限速滑动条（底栏，水平） */
@@ -256,7 +257,7 @@
       <li>蓝色虚线 = 挂车预测轨迹，帮你预判甩尾</li>
     </ul>
     <button class="start-btn" id="startBtn">开始游戏</button>
-    <button class="start-btn" id="vehicleBtn" style="background:#3a4452;color:#fff;margin-top:8px;">🚛 车辆设置</button>
+    <button class="start-btn accent" id="vehicleBtn" style="margin-top:8px;">🚛 车辆设置</button>
     <div style="margin-top:10px; display:flex; align-items:center; justify-content:center; gap:16px; flex-wrap:wrap; font-size:13px; color:#cdd6df;">
       <span>车辆参数来源</span>
       <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="vehSrc" value="level">关卡定义</label>
