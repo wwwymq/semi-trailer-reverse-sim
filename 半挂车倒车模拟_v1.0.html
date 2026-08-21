@@ -2371,25 +2371,30 @@
       pctx.fill();
       pctx.lineWidth = 2; pctx.strokeStyle = (un.type === "cab") ? "#9c1f1f" : "#9aa3ad"; pctx.stroke();
     }
-    // 车轮：cab 2 轴（前桥 Lf-1.3、后桥 0.7，与游戏一致）；每 trailer 2 轴（尾端双桥）
-    function drawAx(ax, ay, W) {
-      var halfW = Math.max(0.18, W / 2 - 0.12);
-      var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
-      pctx.strokeStyle = "#3a4453"; pctx.lineWidth = 2.5;
-      pctx.beginPath(); pctx.moveTo(p1.x, p1.y); pctx.lineTo(p2.x, p2.y); pctx.stroke();
-      pctx.fillStyle = "#1b2129";
-      pctx.beginPath(); pctx.arc(p1.x, p1.y, 4, 0, 7); pctx.fill();
-      pctx.beginPath(); pctx.arc(p2.x, p2.y, 4, 0, 7); pctx.fill();
+    // 车轮：与游戏 drawWheel 一致——旋转黑色矩形 #15191e，无边框
+    function drawAx(ax, ay, ang, W) {
+      var halfW = W / 2 - 0.05;
+      var px = -Math.sin(ang), py = Math.cos(ang);
+      var lw = corners(ax + px * halfW, ay + py * halfW, ang, 0.9, 0.45).map(P);
+      pctx.beginPath();
+      for (var i = 0; i < 4; i++) { if (i === 0) pctx.moveTo(lw[i].x, lw[i].y); else pctx.lineTo(lw[i].x, lw[i].y); }
+      pctx.closePath();
+      pctx.fillStyle = "#15191e"; pctx.fill();
+      var rw = corners(ax - px * halfW, ay - py * halfW, ang, 0.9, 0.45).map(P);
+      pctx.beginPath();
+      for (var i = 0; i < 4; i++) { if (i === 0) pctx.moveTo(rw[i].x, rw[i].y); else pctx.lineTo(rw[i].x, rw[i].y); }
+      pctx.closePath();
+      pctx.fillStyle = "#15191e"; pctx.fill();
     }
     if (units.length > 0) {
       // 车头车轮（与游戏 drawTruck 一致）：前桥 = 后轴 + (Lf - 1.3) × cos（输入值 Lf 生效）、后桥 = 后轴 + 0.7
       var cth = units[0].ang;
-      drawAx(0 + (Lf - 1.3) * Math.cos(cth), 0 + (Lf - 1.3) * Math.sin(cth), units[0].W);
-      drawAx(0 + 0.7 * Math.cos(cth), 0 + 0.7 * Math.sin(cth), units[0].W);
+      drawAx(0 + (Lf - 1.3) * Math.cos(cth), 0 + (Lf - 1.3) * Math.sin(cth), cth, units[0].W);
+      drawAx(0 + 0.7 * Math.cos(cth), 0 + 0.7 * Math.sin(cth), cth, units[0].W);
       for (var ui2 = 1; ui2 < units.length; ui2++) {
         var uu2 = units[ui2];
-        drawAx(uu2.tail.x + 0.8 * Math.cos(uu2.ang), uu2.tail.y + 0.8 * Math.sin(uu2.ang), uu2.W);
-        drawAx(uu2.tail.x + 2.1 * Math.cos(uu2.ang), uu2.tail.y + 2.1 * Math.sin(uu2.ang), uu2.W);
+        drawAx(uu2.tail.x + 0.8 * Math.cos(uu2.ang), uu2.tail.y + 0.8 * Math.sin(uu2.ang), uu2.ang, uu2.W);
+        drawAx(uu2.tail.x + 2.1 * Math.cos(uu2.ang), uu2.tail.y + 2.1 * Math.sin(uu2.ang), uu2.ang, uu2.W);
       }
     }
     // 铰链：连接杆（车头内）到车头后端，圆点画在车头后端（可见）
