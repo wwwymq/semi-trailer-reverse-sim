@@ -112,10 +112,11 @@
 
   /* 导入面板 */
   .modal { position: fixed; inset: 0; background: rgba(8,10,14,.72); z-index: 40;
-    display: flex; align-items: center; justify-content: center; padding: 20px; }
+    display: flex; align-items: flex-start; justify-content: center; padding: 20px;
+    overflow-y: auto; }
   .modal.hidden { display: none; }
   .modal-box { background: #1b2129; border: 1px solid #2c3540; border-radius: 16px; padding: 18px;
-    width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto; }
+    width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto; margin: auto; }
   .imp-section { margin: 10px 0; }
   .imp-section > b { font-size: 12px; color: #8b97a3; }
   .imp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 8px; }
