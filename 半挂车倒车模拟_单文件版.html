@@ -2651,7 +2651,7 @@
     var bw = Math.max(1e-3, maxx - minx), bh = Math.max(1e-3, maxy - miny);
     var scale = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh);
     var ox = W / 2 - (minx + maxx) / 2 * scale;
-    var oy = H / 2 - (miny + maxy) / 2 * scale;
+    var oy = pad + maxy * scale; // y 翻转：让 maxy（车头）贴画布顶，挂车向下延伸占满
     function P(p) { return { x: ox + p.x * scale, y: oy - p.y * scale }; } // y 翻转：车头在上、挂车在下
     pctx.clearRect(0, 0, W, H);
     for (var u = units.length - 1; u >= 0; u--) {
@@ -5361,7 +5361,7 @@
     var bw = Math.max(1e-3, maxx - minx), bh = Math.max(1e-3, maxy - miny);
     var scale = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh);
     var ox = W / 2 - (minx + maxx) / 2 * scale;
-    var oy = H / 2 - (miny + maxy) / 2 * scale;
+    var oy = pad + maxy * scale; // y 翻转：让 maxy（车头）贴画布顶，挂车向下延伸占满
     function P(p) { return { x: ox + p.x * scale, y: oy - p.y * scale }; } // y 翻转：车头在上、挂车在下
     ePctx.clearRect(0, 0, W, H);
     for (var u = units.length - 1; u >= 0; u--) {
