@@ -126,7 +126,22 @@
   .imp-item.sel:hover { background: #27ae60; color: #04210f; }
   .vm-field { margin-bottom: 10px; }
   .vm-field > label { display: block; font-size: 12px; color: #cdd6df; margin-bottom: 4px; }
-  .vm-field input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid #2a323c; background: #0f141a; color: #e8edf2; font-size: 14px; }
+  .vm-field input { width: 100%; box-sizing: border-box; padding: 8px 32px 8px 10px; border-radius: 8px; border: 1px solid #2a323c; background: #0f141a; color: #e8edf2; font-size: 14px; }
+  .vm-input-wrap { display: flex; align-items: center; gap: 4px; }
+  .vm-box { position: relative; flex: 1; min-width: 0; }
+  .vm-step {
+    flex: none; width: 32px; height: 32px; padding: 0; border-radius: 8px;
+    border: 1px solid #2a323c; background: #232b35; color: #e8edf2;
+    font-size: 16px; line-height: 1; cursor: pointer; user-select: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .vm-step:hover { background: #2c3540; border-color: #3a4453; }
+  .vm-step:active { background: #2f6df0; border-color: #2f6df0; transform: scale(.94); }
+  .vm-u { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #8b97a3; font-size: 12px; pointer-events: none; }
+  #vehModal input[type="number"]::-webkit-inner-spin-button,
+  #vehModal input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #vehModal input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
 </style>
 </head>
 <body>
@@ -269,14 +284,14 @@
     <h4 style="margin-bottom:4px;color:#ffd24a;letter-spacing:1px">🚛 本关车辆参数</h4>
     <div style="font-size:12px;color:#9fb6c9;margin-bottom:12px">默认继承全局/默认车辆；点「应用到本关」可让该关使用不同参数车辆。单位：米。</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px">
-      <div class="vm-field"><label>车头长度</label><input type="number" id="eVehLf" step="0.1" min="2" max="14"></div>
-      <div class="vm-field"><label>车头宽度</label><input type="number" id="eVehWCab" step="0.1" min="1.5" max="3.5"></div>
-      <div class="vm-field"><label>轴距(后→前)</label><input type="number" id="eVehL" step="0.1" min="2" max="8"></div>
-      <div class="vm-field"><label>第五轮距离</label><input type="number" id="eVehD1" step="0.1" min="0.2" max="3"></div>
-      <div class="vm-field"><label>挂车长度</label><input type="number" id="eVehD2" step="0.1" min="4" max="22"></div>
-      <div class="vm-field"><label>挂车宽度</label><input type="number" id="eVehWTrail" step="0.1" min="1.5" max="3.5"></div>
+      <div class="vm-field"><label>车头长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+      <div class="vm-field"><label>车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+      <div class="vm-field"><label>轴距(后→前)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+      <div class="vm-field"><label>第五轮距离</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD1" step="0.1" min="0.2" max="3"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+      <div class="vm-field"><label>挂车长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD2" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD2" step="0.1" min="4" max="22"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD2" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+      <div class="vm-field"><label>挂车宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWTrail" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWTrail" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWTrail" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
     </div>
-    <div class="vm-field" style="margin-top:4px"><label>挂车节数（0 = 仅车头）</label><input type="number" id="eVehTrailers" step="1" min="0" max="5"></div>
+    <div class="vm-field" style="margin-top:4px"><label>挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
     <div style="font-size:12px;color:#9fb6c9;margin:10px 0 6px;text-align:center">模型预览（随参数实时更新）</div>
     <canvas id="eVehPreview" style="width:100%;height:150px;display:block;background:#0f141a;border:1px solid #2a323c;border-radius:12px"></canvas>
     <div style="display:flex;gap:8px;margin-top:14px">
@@ -2852,6 +2867,36 @@
   vehModal.addEventListener("click", function (e) { if (e.target === vehModal) closeEVehModal(); });
   [eVehLf, eVehWCab, eVehL, eVehD1, eVehD2, eVehWTrail, eVehTrailers].forEach(function (el) {
     el.addEventListener("input", function () { drawEditorPreviewRig(); });
+  });
+  // 自定义步进：单击严格 ±step 并夹紧 [min,max]，触发 input 事件实时更新预览
+  //（隐藏原生 spinner：避免与单位标签重叠、长按连跳不受控）
+  function vmStepVal(id, dir) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var step = parseFloat(el.step) || 1;
+    var min = (el.min === "" || el.min === null || el.min === undefined) ? -Infinity : parseFloat(el.min);
+    var max = (el.max === "" || el.max === null || el.max === undefined) ? Infinity : parseFloat(el.max);
+    var v = parseFloat(el.value);
+    if (!isFinite(v)) v = isFinite(min) ? min : 0;
+    v += dir * step;
+    if (isFinite(min) && v < min) v = min;
+    if (isFinite(max) && v > max) v = max;
+    var dec = (String(step).split(".")[1] || "").length;
+    v = dec > 0 ? parseFloat(v.toFixed(dec)) : Math.round(v);
+    el.value = v;
+    try { el.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target;
+    while (t && t !== document) {
+      if (t.classList && t.classList.contains("vm-step")) {
+        if (!t.closest || !t.closest("#vehModal")) return;
+        var tid = t.getAttribute("data-target"), tdir = t.getAttribute("data-dir");
+        if (tid) vmStepVal(tid, tdir === "-1" ? -1 : 1);
+        return;
+      }
+      t = t.parentNode;
+    }
   });
 
   // ---------- 事件绑定 ----------
