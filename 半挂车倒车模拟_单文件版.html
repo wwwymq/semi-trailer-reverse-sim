@@ -71,12 +71,12 @@
   }
   .modal-mask.hidden { display: none; }
   .modal {
-    background: #1b2129; border: 1px solid #2c3540; border-radius: 18px; padding: 22px 20px;
-    width: 100%; max-width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,.55);
+    background: #1b2129; border: 1px solid #2c3540; border-radius: 16px; padding: 16px 16px;
+    width: 100%; max-width: 520px; box-shadow: 0 20px 60px rgba(0,0,0,.55);
   }
   .modal h2 { font-size: 20px; margin-bottom: 4px; color: #ffd24a; }
   .vm-hint { font-size: 12px; color: #9aa7b4; margin-bottom: 14px; }
-  .vm-form { margin-top: 4px; }
+  .vm-form { margin: 0; }
   .vm-group { margin-bottom: 4px; }
   .vm-group-title { font-size: 12px; color: #7fd1ff; letter-spacing: .5px; margin: 14px 0 9px; padding-left: 9px; border-left: 3px solid #2f6df0; }
   .vm-field { margin-bottom: 12px; }
@@ -106,11 +106,20 @@
   }
   .vm-field input:focus { outline: none; border-color: #2f6df0; box-shadow: 0 0 0 2px rgba(47,109,240,.25); }
   .vm-u { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #8b97a3; font-size: 13px; pointer-events: none; }
+  /* 弹窗新布局：紧凑顶栏 + 主体两栏（左字段列表 / 右车辆模型独立区域） */
+  .vm-head { display: flex; align-items: baseline; gap: 10px; font-size: 15px; font-weight: 700; color: #ffd24a; margin-bottom: 12px; }
+  .vm-sub { font-size: 12px; color: #8b97a3; font-weight: 400; }
+  .vm-body { display: flex; gap: 14px; align-items: stretch; margin-bottom: 12px; }
+  .vm-list { flex: 1; min-width: 0; }
+  .vm-preview-col { width: 170px; flex: none; display: flex; flex-direction: column; }
+  .vm-preview-label { font-size: 12px; color: #9aa7b4; text-align: center; margin-bottom: 6px; }
+  @media (max-width: 560px) { .vm-body { flex-direction: column; } .vm-preview-col { width: 100%; } }
+
   .vm-btns { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
   .vm-msg { font-size: 12px; color: #ffb454; text-align: center; min-height: 16px; margin-top: 8px; }
   .vm-preview-wrap { margin-top: 6px; }
   .vm-preview-label { font-size: 12px; color: #9aa7b4; margin: 14px 0 8px; text-align: center; }
-  .vm-preview { width: 100%; height: 150px; display: block; background: #0f141a; border: 1px solid #2a323c; border-radius: 12px; }
+  .vm-preview { width: 100%; height: 130px; display: block; background: #0f141a; border: 1px solid #2a323c; border-radius: 10px; }
   .panel h1 { font-size: 22px; margin-bottom: 6px; color: #ffd24a; }
   .panel h2 { font-size: 18px; margin-bottom: 10px; color: #7fd1ff; }
   .panel p, .panel li { font-size: 14px; line-height: 1.7; color: #cdd6df; }
@@ -401,28 +410,22 @@
   <!-- 车辆参数设置弹窗 -->
   <div id="gVehicleModal" class="modal-mask hidden">
     <div class="modal">
-      <h2>🚛 车辆参数</h2>
-      <p class="vm-hint">单位：米。保存后实时影响物理模型、碰撞与绘制。</p>
       <form class="vm-form" id="gVehForm" onsubmit="return false;">
-        <div class="vm-group">
-          <div class="vm-group-title">车头（牵引车）</div>
-          <div class="vm-field"><label for="gVehLf">车头长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label for="gVehWCab">车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label for="gVehL">轴距（后轴 → 前轴）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label for="gVehD1">第五轮距离</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehD1" step="0.1" min="0.2" max="3"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-        </div>
-        <div class="vm-group">
-          <div class="vm-group-title">挂车（车厢）</div>
-          <div class="vm-field"><label for="gVehD2">挂车长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehD2" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehD2" step="0.1" min="4" max="22"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehD2" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label for="gVehWTrail">挂车宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehWTrail" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehWTrail" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehWTrail" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-        </div>
-        <div class="vm-group">
-          <div class="vm-group-title">拖挂节数</div>
-          <div class="vm-field"><label for="gVehTrailers">挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-        </div>
-        <div class="vm-preview-wrap">
-          <div class="vm-preview-label">模型预览（随参数实时更新）</div>
-          <canvas id="gVehPreview" class="vm-preview"></canvas>
+        <div class="vm-head">🚛 车辆参数 <span class="vm-sub">单位：米</span></div>
+        <div class="vm-body">
+          <div class="vm-list">
+            <div class="vm-field"><label for="gvehLf">车头长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gvehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gvehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gvehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+            <div class="vm-field"><label for="gvehWCab">车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gvehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gvehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gvehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+            <div class="vm-field"><label for="gvehL">轴距（后轴 → 前轴）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gvehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gvehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gvehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+            <div class="vm-field"><label for="gvehD1">第五轮距离</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gvehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gvehD1" step="0.1" min="0.2" max="3"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gvehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+            <div class="vm-field"><label for="gvehD2">挂车长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gvehD2" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gvehD2" step="0.1" min="4" max="22"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gvehD2" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+            <div class="vm-field"><label for="gvehWTrail">挂车宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gvehWTrail" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gvehWTrail" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gvehWTrail" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+            <div class="vm-field"><label for="gvehTrailers">挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gvehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gvehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="gvehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          </div>
+          <div class="vm-preview-col">
+            <div class="vm-preview-label">车辆模型</div>
+            <canvas id="gVehPreview" class="vm-preview"></canvas>
+          </div>
         </div>
         <div class="vm-btns">
           <button class="tbtn" id="gVehReset" type="button">↺ 恢复默认</button>
@@ -595,25 +598,30 @@
 <!-- 编辑器：本关车辆参数（含模型预览） -->
 <div id="vehModal" class="modal hidden">
   <div class="modal-box" style="max-width:440px">
-    <h4 style="margin-bottom:4px;color:#ffd24a;letter-spacing:1px">🚛 本关车辆参数</h4>
-    <div style="font-size:12px;color:#9fb6c9;margin-bottom:12px">默认继承全局/默认车辆；点「应用到本关」可让该关使用不同参数车辆。单位：米。</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px">
-      <div class="vm-field"><label>车头长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-      <div class="vm-field"><label>车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-      <div class="vm-field"><label>轴距(后→前)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-      <div class="vm-field"><label>第五轮距离</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD1" step="0.1" min="0.2" max="3"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-      <div class="vm-field"><label>挂车长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD2" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD2" step="0.1" min="4" max="22"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD2" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-      <div class="vm-field"><label>挂车宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWTrail" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWTrail" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWTrail" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-    </div>
-    <div class="vm-field" style="margin-top:4px"><label>挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-    <div style="font-size:12px;color:#9fb6c9;margin:10px 0 6px;text-align:center">模型预览（随参数实时更新）</div>
-    <canvas id="eVehPreview" style="width:100%;height:150px;display:block;background:#0f141a;border:1px solid #2a323c;border-radius:12px"></canvas>
-    <div style="display:flex;gap:8px;margin-top:14px">
-      <button class="tbtn" id="eVehInherit" style="flex:1">↺ 继承全局</button>
-      <button class="tbtn" id="eVehClose" style="flex:1">✕ 关闭</button>
-      <button class="tbtn primary" id="eVehApply" style="flex:1.4">✓ 应用到本关</button>
-    </div>
-    <div id="eVehMsg" style="font-size:12px;color:#ffb454;text-align:center;min-height:16px;margin-top:8px"></div>
+    <form onsubmit="return false;">
+      <div class="vm-head">🚛 本关车辆参数 <span class="vm-sub">单位：米 · 默认继承全局</span></div>
+      <div class="vm-body">
+        <div class="vm-list">
+          <div class="vm-field"><label>车头长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>轴距(后→前)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>第五轮距离</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD1" step="0.1" min="0.2" max="3"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>挂车长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD2" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD2" step="0.1" min="4" max="22"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD2" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>挂车宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWTrail" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWTrail" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWTrail" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field" style="margin-top:4px"><label>挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        </div>
+        <div class="vm-preview-col">
+          <div class="vm-preview-label">车辆模型</div>
+          <canvas id="eVehPreview" class="vm-preview"></canvas>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="tbtn" id="eVehInherit" style="flex:1">↺ 继承全局</button>
+        <button class="tbtn" id="eVehClose" style="flex:1">✕ 关闭</button>
+        <button class="tbtn primary" id="eVehApply" style="flex:1.4">✓ 应用到本关</button>
+      </div>
+      <div id="eVehMsg" style="font-size:12px;color:#ffb454;text-align:center;min-height:16px;margin-top:8px"></div>
+    </form>
   </div>
 </div>
 
