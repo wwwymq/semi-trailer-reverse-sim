@@ -1966,8 +1966,8 @@
     var th0 = s.th[0];
     var halfW1 = TR.w / 2 - 0.05;
     // 前桥(转向)：阿克曼几何
-    // 前桥(转向)：后轴 + 轴距 L（物理轴距 = 视觉轴距，L 参数生效；前悬 = Lf - L）
-    var axX = s.x + TR.L * Math.cos(th0), axY = s.y + TR.L * Math.sin(th0);
+    // 前桥(转向)：位置 = 后轴 + (Lf - 1.3) × cos（前桥距车头前端固定 1.3m 前悬）
+    var axX = s.x + (TR.Lf - 1.3) * Math.cos(th0), axY = s.y + (TR.Lf - 1.3) * Math.sin(th0);
     var px1 = -Math.sin(th0), py1 = Math.cos(th0);
     var lWX = axX + px1 * halfW1, lWY = axY + py1 * halfW1;
     var rWX = axX - px1 * halfW1, rWY = axY - py1 * halfW1;
@@ -1982,8 +1982,8 @@
     }
     drawWheel(lWX, lWY, aL, 0.9, 0.45);
     drawWheel(rWX, rWY, aR, 0.9, 0.45);
-    // 后桥：后轴位置（车厢后端内侧 0.3，纯视觉内收；物理后轴 = state 原点）
-    drawAxle(s.x + 0.3 * Math.cos(th0), s.y + 0.3 * Math.sin(th0), th0, halfW1, 0.9, 0.45);
+    // 后桥(不转向)：后轴前方 0.7m（车厢后端内侧）
+    drawAxle(s.x + 0.7 * Math.cos(th0), s.y + 0.7 * Math.sin(th0), th0, halfW1, 0.9, 0.45);
   }
 
   function drawBody(pts, fill, stroke, L, W) {
@@ -2371,7 +2371,7 @@
       pctx.fill();
       pctx.lineWidth = 2; pctx.strokeStyle = (un.type === "cab") ? "#9c1f1f" : "#9aa3ad"; pctx.stroke();
     }
-    // 车轮：cab 2 轴（前桥 Lf/2-0.5、后桥 0.1，与游戏一致）；每 trailer 2 轴（前 1/4 + 后 3/4）
+    // 车轮：cab 2 轴（前桥 Lf-1.3、后桥 0.7，与游戏一致）；每 trailer 2 轴（尾端双桥）
     function drawAx(ax, ay, W) {
       var halfW = Math.max(0.18, W / 2 - 0.12);
       var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
@@ -2382,10 +2382,10 @@
       pctx.beginPath(); pctx.arc(p2.x, p2.y, 4, 0, 7); pctx.fill();
     }
     if (units.length > 0) {
-      // 车头车轮（与游戏 drawTruck 一致）：前桥 = 后轴 + 轴距 L（输入值实时生效）、后桥 = 后轴 + 0.3
+      // 车头车轮（与游戏 drawTruck 一致）：前桥 = 后轴 + (Lf - 1.3) × cos（输入值 Lf 生效）、后桥 = 后轴 + 0.7
       var cth = units[0].ang;
-      drawAx(0 + L * Math.cos(cth), 0 + L * Math.sin(cth), units[0].W);
-      drawAx(0 + 0.3 * Math.cos(cth), 0 + 0.3 * Math.sin(cth), units[0].W);
+      drawAx(0 + (Lf - 1.3) * Math.cos(cth), 0 + (Lf - 1.3) * Math.sin(cth), units[0].W);
+      drawAx(0 + 0.7 * Math.cos(cth), 0 + 0.7 * Math.sin(cth), units[0].W);
       for (var ui2 = 1; ui2 < units.length; ui2++) {
         var uu2 = units[ui2];
         drawAx(uu2.tail.x + 0.8 * Math.cos(uu2.ang), uu2.tail.y + 0.8 * Math.sin(uu2.ang), uu2.W);
