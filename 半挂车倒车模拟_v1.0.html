@@ -75,13 +75,19 @@
   }
   .modal h2 { font-size: 20px; margin-bottom: 4px; color: #ffd24a; }
   .vm-hint { font-size: 12px; color: #9aa7b4; margin-bottom: 14px; }
-  .vm-row { display: flex; align-items: center; gap: 10px; margin: 9px 0; }
-  .vm-row label { flex: 1; font-size: 14px; color: #cdd6df; }
-  .vm-row input {
-    width: 86px; padding: 7px 8px; border-radius: 8px; border: 1px solid #2a323c;
-    background: #0f141a; color: #e8edf2; font-size: 14px; text-align: right;
+  .vm-form { margin-top: 4px; }
+  .vm-group { margin-bottom: 4px; }
+  .vm-group-title { font-size: 12px; color: #7fd1ff; letter-spacing: .5px; margin: 14px 0 9px; padding-left: 9px; border-left: 3px solid #2f6df0; }
+  .vm-field { margin-bottom: 12px; }
+  .vm-field > label { display: block; font-size: 13px; color: #cdd6df; margin-bottom: 5px; }
+  .vm-input-wrap { position: relative; }
+  .vm-field input {
+    width: 100%; box-sizing: border-box; padding: 10px 34px 10px 12px;
+    border-radius: 10px; border: 1px solid #2a323c; background: #0f141a;
+    color: #e8edf2; font-size: 15px;
   }
-  .vm-u { color: #8b97a3; font-size: 13px; width: 16px; }
+  .vm-field input:focus { outline: none; border-color: #2f6df0; box-shadow: 0 0 0 2px rgba(47,109,240,.25); }
+  .vm-u { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #8b97a3; font-size: 13px; pointer-events: none; }
   .vm-btns { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
   .vm-msg { font-size: 12px; color: #ffb454; text-align: center; min-height: 16px; margin-top: 8px; }
   .panel h1 { font-size: 22px; margin-bottom: 6px; color: #ffd24a; }
@@ -246,18 +252,26 @@
     <div class="modal">
       <h2>🚛 车辆参数</h2>
       <p class="vm-hint">单位：米。保存后实时影响物理模型、碰撞与绘制。</p>
-      <div class="vm-row"><label>车头长度</label><input type="number" id="vehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div>
-      <div class="vm-row"><label>车头宽度</label><input type="number" id="vehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div>
-      <div class="vm-row"><label>轴距（后轴→前轴）</label><input type="number" id="vehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div>
-      <div class="vm-row"><label>第五轮距离</label><input type="number" id="vehD1" step="0.1" min="0.2" max="3"><span class="vm-u">m</span></div>
-      <div class="vm-row"><label>挂车长度</label><input type="number" id="vehD2" step="0.1" min="4" max="22"><span class="vm-u">m</span></div>
-      <div class="vm-row"><label>挂车宽度</label><input type="number" id="vehWTrail" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div>
-      <div class="vm-btns">
-        <button class="tbtn" id="vehReset">↺ 恢复默认</button>
-        <button class="tbtn" id="vehClose">✕ 关闭</button>
-        <button class="start-btn" id="vehSave" style="margin-top:0;flex:1;">✓ 保存</button>
-      </div>
-      <div class="vm-msg" id="vehMsg"></div>
+      <form class="vm-form" id="vehForm" onsubmit="return false;">
+        <div class="vm-group">
+          <div class="vm-group-title">车头（牵引车）</div>
+          <div class="vm-field"><label for="vehLf">车头长度</label><div class="vm-input-wrap"><input type="number" id="vehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div></div>
+          <div class="vm-field"><label for="vehWCab">车头宽度</label><div class="vm-input-wrap"><input type="number" id="vehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div></div>
+          <div class="vm-field"><label for="vehL">轴距（后轴 → 前轴）</label><div class="vm-input-wrap"><input type="number" id="vehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div></div>
+          <div class="vm-field"><label for="vehD1">第五轮距离</label><div class="vm-input-wrap"><input type="number" id="vehD1" step="0.1" min="0.2" max="3"><span class="vm-u">m</span></div></div>
+        </div>
+        <div class="vm-group">
+          <div class="vm-group-title">挂车（车厢）</div>
+          <div class="vm-field"><label for="vehD2">挂车长度</label><div class="vm-input-wrap"><input type="number" id="vehD2" step="0.1" min="4" max="22"><span class="vm-u">m</span></div></div>
+          <div class="vm-field"><label for="vehWTrail">挂车宽度</label><div class="vm-input-wrap"><input type="number" id="vehWTrail" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div></div>
+        </div>
+        <div class="vm-btns">
+          <button class="tbtn" id="vehReset" type="button">↺ 恢复默认</button>
+          <button class="tbtn" id="vehClose" type="button">✕ 关闭</button>
+          <button class="start-btn" id="vehSave" type="submit" style="margin-top:0;flex:1;">✓ 保存</button>
+        </div>
+        <div class="vm-msg" id="vehMsg"></div>
+      </form>
     </div>
   </div>
 </div>
