@@ -152,7 +152,9 @@
   .vm-color::-webkit-color-swatch { border-radius: 6px; border: none; }
   .vm-color::-moz-color-swatch { border-radius: 6px; border: none; }
   .vm-color-sm { width: 40px; height: 38px; flex: none; padding: 3px; }
+  .vm-trail-grid { display: grid; gap: 5px; margin-top: 2px; }
   .vm-trail-row { display: flex; gap: 6px; align-items: center; }
+  .vm-trail-row .vm-lbl { width: 40px; font-size: 12px; color: #8f99a6; flex: none; }
   .vm-trail-row .vm-input-wrap { flex: 1; min-width: 0; }
   .vm-trail-row .vm-box { flex: 1; }
   .vm-trail-row .vm-step { width: 32px; height: 38px; }
@@ -2946,7 +2948,14 @@
     // 第五轮连接点纳入包围盒（无挂车时避免铰链圆点被裁掉）
     if (units.length > 0) { var _f = units[0].front; if (_f.x < minx) minx = _f.x; if (_f.x > maxx) maxx = _f.x; if (_f.y < miny) miny = _f.y; if (_f.y > maxy) maxy = _f.y; }
     var r = eVehPreview.getBoundingClientRect();
-    var W = r.width, H = r.height, pad = 14;
+    var W = r.width, H = r.height;
+    if (!(W > 1 && H > 1)) return;
+    // 每次绘制前同步 canvas 物理尺寸与 CSS 尺寸（节数变化导致弹窗高度变化时防拉伸/超出）
+    if (eVehPreview.width !== Math.round(W * eVehDPR) || eVehPreview.height !== Math.round(H * eVehDPR)) {
+      eVehPreview.width = Math.round(W * eVehDPR); eVehPreview.height = Math.round(H * eVehDPR);
+      ePctx.setTransform(eVehDPR, 0, 0, eVehDPR, 0, 0);
+    }
+    var pad = 14;
     var bw = Math.max(1e-3, maxx - minx), bh = Math.max(1e-3, maxy - miny);
     var scale = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh);
     var ox = W / 2 - (minx + maxx) / 2 * scale;
@@ -3029,14 +3038,17 @@
     for (var i = 0; i < n; i++) {
       var t = old[i] || v.trailers[i] || DEFAULT_VEHICLE.trailer;
       html += '<div class="vm-field vm-trail"><label>' + (n > 1 ? '第 ' + (i + 1) + ' 节挂车' : '挂车') + '</label>'
-        + '<div class="vm-trail-row">'
+        + '<div class="vm-trail-grid">'
+        + '<div class="vm-trail-row"><span class="vm-lbl">长度</span>'
         + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="evtLen_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
         + '<div class="vm-box"><input type="number" id="evtLen_' + i + '" data-len="1" step="0.1" min="4" max="22" value="' + t.d2 + '"><span class="vm-u">m</span></div>'
-        + '<button type="button" class="vm-step" data-target="evtLen_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div>'
+        + '<button type="button" class="vm-step" data-target="evtLen_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
+        + '<div class="vm-trail-row"><span class="vm-lbl">宽度</span>'
         + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="evtWid_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
         + '<div class="vm-box"><input type="number" id="evtWid_' + i + '" data-wid="1" step="0.1" min="1.5" max="3.5" value="' + t.w + '"><span class="vm-u">m</span></div>'
-        + '<button type="button" class="vm-step" data-target="evtWid_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div>'
-        + '<input type="color" class="vm-color vm-color-sm" id="evtColor_' + i + '" data-col="1" value="' + t.color + '" title="第 ' + (i + 1) + ' 节颜色" />'
+        + '<button type="button" class="vm-step" data-target="evtWid_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
+        + '<div class="vm-trail-row"><span class="vm-lbl">颜色</span>'
+        + '<input type="color" class="vm-color vm-color-sm" id="evtColor_' + i + '" data-col="1" value="' + t.color + '" title="第 ' + (i + 1) + ' 节颜色" /></div>'
         + '</div></div>';
     }
     eVehTrailerFields.innerHTML = html;
