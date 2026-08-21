@@ -1937,7 +1937,8 @@
     var th0 = s.th[0];
     var halfW1 = TR.w / 2 - 0.05;
     // 前桥(转向)：阿克曼几何
-    var axX = s.x + (TR.Lf - 1.3) * Math.cos(th0), axY = s.y + (TR.Lf - 1.3) * Math.sin(th0);
+    // 前桥：车厢内（车厢到 Lf/2，避免视觉上伸出红色车厢外）
+    var axX = s.x + (TR.Lf/2 - 0.5) * Math.cos(th0), axY = s.y + (TR.Lf/2 - 0.5) * Math.sin(th0);
     var px1 = -Math.sin(th0), py1 = Math.cos(th0);
     var lWX = axX + px1 * halfW1, lWY = axY + py1 * halfW1;
     var rWX = axX - px1 * halfW1, rWY = axY - py1 * halfW1;
@@ -1952,7 +1953,8 @@
     }
     drawWheel(lWX, lWY, aL, 0.9, 0.45);
     drawWheel(rWX, rWY, aR, 0.9, 0.45);
-    drawAxle(s.x + 0.7 * Math.cos(th0), s.y + 0.7 * Math.sin(th0), th0, halfW1, 0.9, 0.45);
+    // 后桥：车厢后部内（后轴略前 0.1）
+    drawAxle(s.x + 0.1 * Math.cos(th0), s.y + 0.1 * Math.sin(th0), th0, halfW1, 0.9, 0.45);
   }
 
   function drawBody(pts, fill, stroke, L, W) {

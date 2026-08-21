@@ -836,7 +836,8 @@
     polyFillStroke(rectCorners(cabX, cabY, th, 1.5, v.TR.w - 0.35), "#9c1f1f", "rgba(0,0,0,0)", 0);
     // 车头后桥 + 前桥（各一对轮；起点 steer=0 前轮直行）
     var halfW1 = v.TR.w / 2 - 0.05;
-    drawAxleAt(st.x + 0.7 * cx, st.y + 0.7 * cy, th, halfW1, 0.9, 0.45);
+    // 后桥：车厢后部内（后轴略前 0.1）
+    drawAxleAt(st.x + 0.1 * cx, st.y + 0.1 * cy, th, halfW1, 0.9, 0.45);
     drawAxleAt(st.x + (v.TR.Lf - 1.3) * cx, st.y + (v.TR.Lf - 1.3) * cy, th, halfW1, 0.9, 0.45);
     // 第五轮
     var hS = toScreen(Hx, Hy);
