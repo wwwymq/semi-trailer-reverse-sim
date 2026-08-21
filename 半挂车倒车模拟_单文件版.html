@@ -156,16 +156,17 @@
   .start-btn.mod { background: #9b7fc2; color: #1c1426; }
   #gWinPanel { display: none; }
   .stars { font-size: 30px; color: #ffd24a; text-align: center; margin: 8px 0 4px; letter-spacing: 4px; }
-  /* 限速滑动条（底栏，水平） */
+  /* 限速滑动条（右栏油门上方，垂直紧凑；移出底栏避免与手机底部返回手势冲突） */
   #gSpeedBox {
-    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
-    background: rgba(20,24,30,.55); padding: 6px 12px; border-radius: 10px;
-    color: #cdd6df; font-size: 13px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    width: 88px; height: 56px; padding: 8px 4px 6px; box-sizing: border-box; flex-shrink: 0;
+    background: rgba(20,24,30,.55); border-radius: 10px;
+    color: #cdd6df; font-size: 12px; pointer-events: auto;
   }
   #gSpeedBox b { color: #ffd24a; font-variant-numeric: tabular-nums; }
-  .sliderWrap { width: 130px; display: flex; align-items: center; }
+  .sliderWrap { width: 76px; display: flex; align-items: center; }
   #gSpeedSlider {
-    -webkit-appearance: none; appearance: none; width: 130px; height: 6px;
+    -webkit-appearance: none; appearance: none; width: 76px; height: 6px;
     background: linear-gradient(90deg,#ffd24a,#ff9b3d); border-radius: 4px; outline: none; cursor: pointer;
   }
   #gSpeedSlider::-webkit-slider-thumb {
@@ -175,6 +176,8 @@
   #gSpeedSlider::-moz-range-thumb {
     width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #ff9b3d; cursor: pointer;
   }
+  /* 左侧占位：与限速块等高，保持转向/油门按钮水平对齐 */
+  .gSpdSpacer { width: 88px; height: 56px; flex-shrink: 0; }
 
   /* 返回 / 重开 并入顶栏右侧，不再绝对定位，避免遮挡状态 */
   .hud-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
@@ -193,9 +196,11 @@
     #gLeftSide, #gRightSide { width: 72px; }
     .btn { width: 56px; height: 56px; font-size: 22px; border-radius: 14px; }
     .btn.fwd, .btn.rev { font-size: 13px; }
-    #gSpeedBox { padding: 4px 8px; }
-    .sliderWrap { width: 90px; }
-    #gSpeedSlider { width: 90px; }
+    #gSpeedBox { width: 62px; height: 48px; padding: 6px 2px 4px; font-size: 10px; }
+    .sliderWrap { width: 54px; }
+    #gSpeedSlider { width: 54px; height: 5px; }
+    #gSpeedSlider::-webkit-slider-thumb { width: 14px; height: 14px; border-width: 2px; }
+    .gSpdSpacer { width: 62px; height: 48px; }
     .hud-group { gap: 8px; padding: 4px 8px; font-size: 12px; }
     .tbtn { padding: 6px 10px; font-size: 12px; }
   }
@@ -352,6 +357,7 @@
 
   <div id="gMain">
     <div id="gLeftSide">
+      <div class="gSpdSpacer"></div>
       <span class="side-label">转向</span>
       <button class="btn" id="gBLeft">⟲</button>
       <button class="btn" id="gBRight">⟳</button>
@@ -362,6 +368,10 @@
     </div>
 
     <div id="gRightSide">
+      <div id="gSpeedBox">
+        <span>限速 <b id="gHSpeedLimit">7.0</b> m/s</span>
+        <div class="sliderWrap"><input type="range" id="gSpeedSlider" min="2" max="12" step="0.5" value="7" /></div>
+      </div>
       <span class="side-label">油门</span>
       <button class="btn fwd" id="gBFwd">前进</button>
       <button class="btn rev" id="gBRev">倒车</button>
@@ -370,11 +380,6 @@
 
   <div id="gFooter">
     <span class="hint" id="gHint"></span>
-    <div id="gSpeedBox">
-      <span>限速</span>
-      <div class="sliderWrap"><input type="range" id="gSpeedSlider" min="2" max="12" step="0.5" value="7" /></div>
-      <span><b id="gHSpeedLimit">7.0</b> m/s</span>
-    </div>
   </div>
 </div>
 
