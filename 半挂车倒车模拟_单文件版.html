@@ -2290,8 +2290,8 @@
     // 阿克曼几何——左右轮各有独立主销，各自绕自身转轴转动，内轮转角更大
     var axX = s.x + (TR.Lf - 1.3) * Math.cos(th0), axY = s.y + (TR.Lf - 1.3) * Math.sin(th0);
     var px1 = -Math.sin(th0), py1 = Math.cos(th0);
-    var lWX = axX + px1 * halfW1, lWY = axY + px1 * halfW1;
-    var rWX = axX - px1 * halfW1, rWY = axY - px1 * halfW1;
+    var lWX = axX + px1 * halfW1, lWY = axY + py1 * halfW1;   // 左轮主销
+    var rWX = axX - px1 * halfW1, rWY = axY - py1 * halfW1;   // 右轮主销
     var aL = th0, aR = th0;
     if (Math.abs(s.steer) > 1e-3) {
       var Rmag = TR.L / Math.tan(Math.abs(s.steer));
