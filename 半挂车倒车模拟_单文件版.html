@@ -2671,7 +2671,7 @@
       pctx.fill();
       pctx.lineWidth = 2; pctx.strokeStyle = (un.type === "cab") ? "#9c1f1f" : "#9aa3ad"; pctx.stroke();
     }
-    // 车轮：cab 1 个轴（front 位置），每 trailer 2 个轴（前 1/4 + 后 3/4 位置）
+    // 车轮：cab 2 轴（前桥 Lf/2-0.5、后桥 0.1，与游戏一致）；每 trailer 2 轴（前 1/4 + 后 3/4）
     function drawAx(ax, ay, W) {
       var halfW = Math.max(0.18, W / 2 - 0.12);
       var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
@@ -2682,7 +2682,9 @@
       pctx.beginPath(); pctx.arc(p2.x, p2.y, 4, 0, 7); pctx.fill();
     }
     if (units.length > 0) {
-      drawAx(units[0].front.x, units[0].front.y, units[0].W);
+      // 车头车轮（与游戏 drawTruck 一致）：前桥 + 后桥，均在车厢内
+      drawAx(units[0].cx + (units[0].L/2 - 0.5) * Math.cos(units[0].ang), units[0].cy + (units[0].L/2 - 0.5) * Math.sin(units[0].ang), units[0].W);
+      drawAx(units[0].cx + 0.1 * Math.cos(units[0].ang), units[0].cy + 0.1 * Math.sin(units[0].ang), units[0].W);
       for (var ui2 = 1; ui2 < units.length; ui2++) {
         var uu2 = units[ui2];
         drawAx(uu2.front.x, uu2.front.y - 0.25 * uu2.L, uu2.W);
@@ -5354,7 +5356,7 @@
     if (!(nT >= 0 && nT <= 5)) nT = v.N;
     var units = [];
     var pfY = d1;  // 第五轮（首节前铰点），纵向绘制：车头朝上，挂车依次向下延伸
-    units.push({ cx: 0, cy: pfY / 2, ang: Math.PI / 2, L: Lf, W: wCab, type: "cab", front: { x: 0, y: pfY }, tail: { x: 0, y: (pfY - Lf) / 2 } });
+    units.push({ cx: 0, cy: 0, ang: Math.PI / 2, L: Lf, W: wCab, type: "cab", front: { x: 0, y: pfY }, tail: { x: 0, y: -Lf / 2 } });
     for (var i = 1; i <= nT; i++) {
       var ccy = pfY - (d2 / 2), ry = pfY - d2;
       units.push({ cx: 0, cy: ccy, ang: Math.PI / 2, L: d2, W: wTrail, type: "trailer", front: { x: 0, y: pfY } });
@@ -5386,7 +5388,7 @@
       ePctx.fill();
       ePctx.lineWidth = 2; ePctx.strokeStyle = (un.type === "cab") ? "#9c1f1f" : "#9aa3ad"; ePctx.stroke();
     }
-    // 车轮：cab 1 个轴（front 位置），每 trailer 2 个轴（前 1/4 + 后 3/4 位置）
+    // 车轮：cab 2 轴（前桥 Lf/2-0.5、后桥 0.1，与游戏一致）；每 trailer 2 轴（前 1/4 + 后 3/4）
     function drawAx(ax, ay, W) {
       var halfW = Math.max(0.18, W / 2 - 0.12);
       var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
@@ -5397,7 +5399,9 @@
       ePctx.beginPath(); ePctx.arc(p2.x, p2.y, 4, 0, 7); ePctx.fill();
     }
     if (units.length > 0) {
-      drawAx(units[0].front.x, units[0].front.y, units[0].W);
+      // 车头车轮（与游戏 drawTruck 一致）：前桥 + 后桥，均在车厢内
+      drawAx(units[0].cx + (units[0].L/2 - 0.5) * Math.cos(units[0].ang), units[0].cy + (units[0].L/2 - 0.5) * Math.sin(units[0].ang), units[0].W);
+      drawAx(units[0].cx + 0.1 * Math.cos(units[0].ang), units[0].cy + 0.1 * Math.sin(units[0].ang), units[0].W);
       for (var ui2 = 1; ui2 < units.length; ui2++) {
         var uu2 = units[ui2];
         drawAx(uu2.front.x, uu2.front.y - 0.25 * uu2.L, uu2.W);

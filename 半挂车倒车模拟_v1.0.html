@@ -2336,7 +2336,7 @@
       pctx.fill();
       pctx.lineWidth = 2; pctx.strokeStyle = (un.type === "cab") ? "#9c1f1f" : "#9aa3ad"; pctx.stroke();
     }
-    // 车轮：cab 1 个轴（front 位置），每 trailer 2 个轴（前 1/4 + 后 3/4 位置）
+    // 车轮：cab 2 轴（前桥 Lf/2-0.5、后桥 0.1，与游戏一致）；每 trailer 2 轴（前 1/4 + 后 3/4）
     function drawAx(ax, ay, W) {
       var halfW = Math.max(0.18, W / 2 - 0.12);
       var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
@@ -2347,25 +2347,9 @@
       pctx.beginPath(); pctx.arc(p2.x, p2.y, 4, 0, 7); pctx.fill();
     }
     if (units.length > 0) {
-      drawAx(units[0].front.x, units[0].front.y, units[0].W);
-      for (var ui2 = 1; ui2 < units.length; ui2++) {
-        var uu2 = units[ui2];
-        drawAx(uu2.front.x, uu2.front.y - 0.25 * uu2.L, uu2.W);
-        drawAx(uu2.front.x, uu2.front.y - 0.75 * uu2.L, uu2.W);
-      }
-    }
-    // 车轮：cab 1 个轴（front 位置），每 trailer 2 个轴（前 1/4 + 后 3/4 位置）
-    function drawAx(ax, ay, W) {
-      var halfW = Math.max(0.18, W / 2 - 0.12);
-      var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
-      pctx.strokeStyle = "#3a4453"; pctx.lineWidth = 2.5;
-      pctx.beginPath(); pctx.moveTo(p1.x, p1.y); pctx.lineTo(p2.x, p2.y); pctx.stroke();
-      pctx.fillStyle = "#1b2129";
-      pctx.beginPath(); pctx.arc(p1.x, p1.y, 4, 0, 7); pctx.fill();
-      pctx.beginPath(); pctx.arc(p2.x, p2.y, 4, 0, 7); pctx.fill();
-    }
-    if (units.length > 0) {
-      drawAx(units[0].front.x, units[0].front.y, units[0].W);
+      // 车头车轮（与游戏 drawTruck 一致）：前桥 + 后桥，均在车厢内
+      drawAx(units[0].cx + (units[0].L/2 - 0.5) * Math.cos(units[0].ang), units[0].cy + (units[0].L/2 - 0.5) * Math.sin(units[0].ang), units[0].W);
+      drawAx(units[0].cx + 0.1 * Math.cos(units[0].ang), units[0].cy + 0.1 * Math.sin(units[0].ang), units[0].W);
       for (var ui2 = 1; ui2 < units.length; ui2++) {
         var uu2 = units[ui2];
         drawAx(uu2.front.x, uu2.front.y - 0.25 * uu2.L, uu2.W);
