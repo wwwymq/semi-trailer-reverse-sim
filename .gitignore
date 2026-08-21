@@ -1,5 +1,4 @@
-# 项目记忆与本地数据（非游戏源码，不纳入版本控制）
-.workbuddy/
-
-# 手动文件备份
-backups/
+_edge_*/
+_t_*.html
+_t_*.png
+*.tmp
