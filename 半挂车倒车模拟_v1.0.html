@@ -109,13 +109,13 @@
   .vm-list { flex: 1; min-width: 0; }
   .vm-preview-col { width: 170px; flex: none; display: flex; flex-direction: column; }
   .vm-preview-label { font-size: 12px; color: #9aa7b4; text-align: center; margin-bottom: 6px; }
-  @media (max-width: 560px) { .vm-body { flex-direction: column; } .vm-preview-col { width: 100%; } }
+
 
   .vm-btns { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
   .vm-msg { font-size: 12px; color: #ffb454; text-align: center; min-height: 16px; margin-top: 8px; }
   .vm-preview-wrap { margin-top: 6px; }
   .vm-preview-label { font-size: 12px; color: #9aa7b4; margin: 14px 0 8px; text-align: center; }
-  .vm-preview { width: 100%; height: 130px; display: block; background: #0f141a; border: 1px solid #2a323c; border-radius: 10px; }
+  .vm-preview { width: 100%; height: auto; flex: 1; min-height: 220px; display: block; background: #0f141a; border: 1px solid #2a323c; border-radius: 10px; }
   .panel h1 { font-size: 22px; margin-bottom: 6px; color: #ffd24a; }
   .panel h2 { font-size: 18px; margin-bottom: 10px; color: #7fd1ff; }
   .panel p, .panel li { font-size: 14px; line-height: 1.7; color: #cdd6df; }
@@ -2302,7 +2302,7 @@
     if (!(d1 > 0)) d1 = sv.d1; if (!(d2 > 0)) d2 = sv.d2; if (!(wTrail > 0)) wTrail = sv.wT;
     if (!(nT >= 0 && nT <= 5)) nT = sv.n;
     TR.Lf = Lf; TR.w = wCab; TR.L = L; TR.d1 = d1; TL.d2 = d2; TL.w = wTrail; N_TRAILERS = nT;
-    var th = []; for (var ti = 0; ti <= nT; ti++) th.push(0);
+    var th = []; for (var ti = 0; ti <= nT; ti++) th.push(Math.PI / 2); // 纵向绘制：车头朝上，挂车依次向下延伸
     var units = rigGeom({ x: 0, y: 0, th: th });
     TR.Lf = sv.Lf; TR.w = sv.w; TR.L = sv.L; TR.d1 = sv.d1; TL.d2 = sv.d2; TL.w = sv.wT; N_TRAILERS = sv.n;
     var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
@@ -2319,7 +2319,7 @@
     var scale = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh);
     var ox = W / 2 - (minx + maxx) / 2 * scale;
     var oy = H / 2 - (miny + maxy) / 2 * scale;
-    function P(p) { return { x: ox + p.x * scale, y: oy + p.y * scale }; }
+    function P(p) { return { x: ox + p.x * scale, y: oy - p.y * scale }; } // y 翻转：车头在上、挂车在下
     pctx.clearRect(0, 0, W, H);
     for (var u = units.length - 1; u >= 0; u--) {
       var un = units[u];
@@ -2330,6 +2330,42 @@
       pctx.fillStyle = (un.type === "cab") ? "#e23b3b" : "#dfe4ea";
       pctx.fill();
       pctx.lineWidth = 2; pctx.strokeStyle = (un.type === "cab") ? "#9c1f1f" : "#9aa3ad"; pctx.stroke();
+    }
+    // 车轮：cab 1 个轴（front 位置），每 trailer 2 个轴（前 1/4 + 后 3/4 位置）
+    function drawAx(ax, ay, W) {
+      var halfW = Math.max(0.18, W / 2 - 0.12);
+      var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
+      pctx.strokeStyle = "#3a4453"; pctx.lineWidth = 2.5;
+      pctx.beginPath(); pctx.moveTo(p1.x, p1.y); pctx.lineTo(p2.x, p2.y); pctx.stroke();
+      pctx.fillStyle = "#1b2129";
+      pctx.beginPath(); pctx.arc(p1.x, p1.y, 4, 0, 7); pctx.fill();
+      pctx.beginPath(); pctx.arc(p2.x, p2.y, 4, 0, 7); pctx.fill();
+    }
+    if (units.length > 0) {
+      drawAx(units[0].front.x, units[0].front.y, units[0].W);
+      for (var ui2 = 1; ui2 < units.length; ui2++) {
+        var uu2 = units[ui2];
+        drawAx(uu2.front.x, uu2.front.y - 0.25 * uu2.L, uu2.W);
+        drawAx(uu2.front.x, uu2.front.y - 0.75 * uu2.L, uu2.W);
+      }
+    }
+    // 车轮：cab 1 个轴（front 位置），每 trailer 2 个轴（前 1/4 + 后 3/4 位置）
+    function drawAx(ax, ay, W) {
+      var halfW = Math.max(0.18, W / 2 - 0.12);
+      var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
+      pctx.strokeStyle = "#3a4453"; pctx.lineWidth = 2.5;
+      pctx.beginPath(); pctx.moveTo(p1.x, p1.y); pctx.lineTo(p2.x, p2.y); pctx.stroke();
+      pctx.fillStyle = "#1b2129";
+      pctx.beginPath(); pctx.arc(p1.x, p1.y, 4, 0, 7); pctx.fill();
+      pctx.beginPath(); pctx.arc(p2.x, p2.y, 4, 0, 7); pctx.fill();
+    }
+    if (units.length > 0) {
+      drawAx(units[0].front.x, units[0].front.y, units[0].W);
+      for (var ui2 = 1; ui2 < units.length; ui2++) {
+        var uu2 = units[ui2];
+        drawAx(uu2.front.x, uu2.front.y - 0.25 * uu2.L, uu2.W);
+        drawAx(uu2.front.x, uu2.front.y - 0.75 * uu2.L, uu2.W);
+      }
     }
     var hs = P(units[0].front);
     pctx.fillStyle = "#222"; pctx.beginPath(); pctx.arc(hs.x, hs.y, 4, 0, 7); pctx.fill();

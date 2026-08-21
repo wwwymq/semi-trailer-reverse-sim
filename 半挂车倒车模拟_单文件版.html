@@ -113,13 +113,13 @@
   .vm-list { flex: 1; min-width: 0; }
   .vm-preview-col { width: 170px; flex: none; display: flex; flex-direction: column; }
   .vm-preview-label { font-size: 12px; color: #9aa7b4; text-align: center; margin-bottom: 6px; }
-  @media (max-width: 560px) { .vm-body { flex-direction: column; } .vm-preview-col { width: 100%; } }
+
 
   .vm-btns { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
   .vm-msg { font-size: 12px; color: #ffb454; text-align: center; min-height: 16px; margin-top: 8px; }
   .vm-preview-wrap { margin-top: 6px; }
   .vm-preview-label { font-size: 12px; color: #9aa7b4; margin: 14px 0 8px; text-align: center; }
-  .vm-preview { width: 100%; height: 130px; display: block; background: #0f141a; border: 1px solid #2a323c; border-radius: 10px; }
+  .vm-preview { width: 100%; height: auto; flex: 1; min-height: 220px; display: block; background: #0f141a; border: 1px solid #2a323c; border-radius: 10px; }
   .panel h1 { font-size: 22px; margin-bottom: 6px; color: #ffd24a; }
   .panel h2 { font-size: 18px; margin-bottom: 10px; color: #7fd1ff; }
   .panel p, .panel li { font-size: 14px; line-height: 1.7; color: #cdd6df; }
@@ -305,9 +305,9 @@
   @media (max-width: 860px) { .drawer-bar { display: block; } }
 
   /* 导入面板 */
-  .modal { position: fixed; inset: 0; background: rgba(8,10,14,.72); z-index: 40;
+  .em-modal { position: fixed; inset: 0; background: rgba(8,10,14,.72); z-index: 40;
     display: flex; align-items: center; justify-content: center; padding: 20px; }
-  .modal.hidden { display: none; }
+  .em-modal.hidden { display: none; }
   .modal-box { background: #1b2129; border: 1px solid #2c3540; border-radius: 16px; padding: 18px;
     width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto; }
   .imp-section { margin: 10px 0; }
@@ -550,7 +550,7 @@
 </div>
 
 <!-- 导入关卡面板 -->
-<div id="importModal" class="modal hidden">
+<div id="importModal" class="em-modal hidden">
   <div class="modal-box">
     <h4 style="margin-bottom:6px;color:#7fd1ff;letter-spacing:1px">导入关卡</h4>
     <div class="imp-section">
@@ -569,7 +569,7 @@
 </div>
 
 <!-- JSON 文件含多关时：选择要载入的关卡 -->
-<div id="pickModal" class="modal hidden">
+<div id="pickModal" class="em-modal hidden">
   <div class="modal-box">
     <h4 style="margin-bottom:6px;color:#7fd1ff;letter-spacing:1px">选择要导入的关卡</h4>
     <div style="font-size:12px;color:#9fb6c9;margin-bottom:8px">该 JSON 文件包含多个关卡，点击一个载入编辑（关闭后可再次导入选择其他关卡）：</div>
@@ -581,7 +581,7 @@
 </div>
 
 <!-- 导出关卡面板：勾选 1 个 = 单关 JSON；勾多个 = 关卡数组 JSON -->
-<div id="exportModal" class="modal hidden">
+<div id="exportModal" class="em-modal hidden">
   <div class="modal-box">
     <h4 style="margin-bottom:6px;color:#7fd1ff;letter-spacing:1px">导出关卡</h4>
     <div class="imp-section">
@@ -596,7 +596,7 @@
 </div>
 
 <!-- 编辑器：本关车辆参数（含模型预览） -->
-<div id="vehModal" class="modal hidden">
+<div id="vehModal" class="em-modal hidden">
   <div class="modal-box" style="max-width:440px">
     <form onsubmit="return false;">
       <div class="vm-head">🚛 本关车辆参数 <span class="vm-sub">单位：米 · 默认继承全局</span></div>
@@ -2635,7 +2635,7 @@
     if (!(d1 > 0)) d1 = sv.d1; if (!(d2 > 0)) d2 = sv.d2; if (!(wTrail > 0)) wTrail = sv.wT;
     if (!(nT >= 0 && nT <= 5)) nT = sv.n;
     TR.Lf = Lf; TR.w = wCab; TR.L = L; TR.d1 = d1; TL.d2 = d2; TL.w = wTrail; N_TRAILERS = nT;
-    var th = []; for (var ti = 0; ti <= nT; ti++) th.push(0);
+    var th = []; for (var ti = 0; ti <= nT; ti++) th.push(Math.PI / 2); // 纵向绘制：车头朝上，挂车依次向下延伸
     var units = rigGeom({ x: 0, y: 0, th: th });
     TR.Lf = sv.Lf; TR.w = sv.w; TR.L = sv.L; TR.d1 = sv.d1; TL.d2 = sv.d2; TL.w = sv.wT; N_TRAILERS = sv.n;
     var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
@@ -2652,7 +2652,7 @@
     var scale = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh);
     var ox = W / 2 - (minx + maxx) / 2 * scale;
     var oy = H / 2 - (miny + maxy) / 2 * scale;
-    function P(p) { return { x: ox + p.x * scale, y: oy + p.y * scale }; }
+    function P(p) { return { x: ox + p.x * scale, y: oy - p.y * scale }; } // y 翻转：车头在上、挂车在下
     pctx.clearRect(0, 0, W, H);
     for (var u = units.length - 1; u >= 0; u--) {
       var un = units[u];
@@ -2663,6 +2663,24 @@
       pctx.fillStyle = (un.type === "cab") ? "#e23b3b" : "#dfe4ea";
       pctx.fill();
       pctx.lineWidth = 2; pctx.strokeStyle = (un.type === "cab") ? "#9c1f1f" : "#9aa3ad"; pctx.stroke();
+    }
+    // 车轮：cab 1 个轴（front 位置），每 trailer 2 个轴（前 1/4 + 后 3/4 位置）
+    function drawAx(ax, ay, W) {
+      var halfW = Math.max(0.18, W / 2 - 0.12);
+      var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
+      pctx.strokeStyle = "#3a4453"; pctx.lineWidth = 2.5;
+      pctx.beginPath(); pctx.moveTo(p1.x, p1.y); pctx.lineTo(p2.x, p2.y); pctx.stroke();
+      pctx.fillStyle = "#1b2129";
+      pctx.beginPath(); pctx.arc(p1.x, p1.y, 4, 0, 7); pctx.fill();
+      pctx.beginPath(); pctx.arc(p2.x, p2.y, 4, 0, 7); pctx.fill();
+    }
+    if (units.length > 0) {
+      drawAx(units[0].front.x, units[0].front.y, units[0].W);
+      for (var ui2 = 1; ui2 < units.length; ui2++) {
+        var uu2 = units[ui2];
+        drawAx(uu2.front.x, uu2.front.y - 0.25 * uu2.L, uu2.W);
+        drawAx(uu2.front.x, uu2.front.y - 0.75 * uu2.L, uu2.W);
+      }
     }
     var hs = P(units[0].front);
     pctx.fillStyle = "#222"; pctx.beginPath(); pctx.arc(hs.x, hs.y, 4, 0, 7); pctx.fill();
@@ -5323,13 +5341,12 @@
     if (!(d1 > 0)) d1 = v.TR.d1; if (!(d2 > 0)) d2 = v.TL.d2; if (!(wTrail > 0)) wTrail = v.TL.w;
     if (!(nT >= 0 && nT <= 5)) nT = v.N;
     var units = [];
-    var pfX = d1, pfY = 0;
-    units.push({ cx: (0 + pfX) / 2, cy: 0, ang: 0, L: Lf, W: wCab, type: "cab" });
+    var pfY = d1;  // 第五轮（首节前铰点），纵向绘制：车头朝上，挂车依次向下延伸
+    units.push({ cx: 0, cy: pfY / 2, ang: Math.PI / 2, L: Lf, W: wCab, type: "cab", front: { x: 0, y: pfY } });
     for (var i = 1; i <= nT; i++) {
-      var ccx = pfX - (d2 / 2), ccy = 0;
-      var rx = pfX - d2, ry = 0;
-      units.push({ cx: ccx, cy: ccy, ang: 0, L: d2, W: wTrail, type: "trailer" });
-      pfX = rx; pfY = ry;
+      var ccy = pfY - (d2 / 2), ry = pfY - d2;
+      units.push({ cx: 0, cy: ccy, ang: Math.PI / 2, L: d2, W: wTrail, type: "trailer", front: { x: 0, y: pfY } });
+      pfY = ry;
     }
     var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
     for (var k = 0; k < units.length; k++) {
@@ -5345,7 +5362,7 @@
     var scale = Math.min((W - pad * 2) / bw, (H - pad * 2) / bh);
     var ox = W / 2 - (minx + maxx) / 2 * scale;
     var oy = H / 2 - (miny + maxy) / 2 * scale;
-    function P(p) { return { x: ox + p.x * scale, y: oy + p.y * scale }; }
+    function P(p) { return { x: ox + p.x * scale, y: oy - p.y * scale }; } // y 翻转：车头在上、挂车在下
     ePctx.clearRect(0, 0, W, H);
     for (var u = units.length - 1; u >= 0; u--) {
       var un = units[u];
@@ -5357,7 +5374,25 @@
       ePctx.fill();
       ePctx.lineWidth = 2; ePctx.strokeStyle = (un.type === "cab") ? "#9c1f1f" : "#9aa3ad"; ePctx.stroke();
     }
-    var hs = P({ x: d1, y: 0 });
+    // 车轮：cab 1 个轴（front 位置），每 trailer 2 个轴（前 1/4 + 后 3/4 位置）
+    function drawAx(ax, ay, W) {
+      var halfW = Math.max(0.18, W / 2 - 0.12);
+      var p1 = P({ x: ax - halfW, y: ay }), p2 = P({ x: ax + halfW, y: ay });
+      ePctx.strokeStyle = "#3a4453"; ePctx.lineWidth = 2.5;
+      ePctx.beginPath(); ePctx.moveTo(p1.x, p1.y); ePctx.lineTo(p2.x, p2.y); ePctx.stroke();
+      ePctx.fillStyle = "#1b2129";
+      ePctx.beginPath(); ePctx.arc(p1.x, p1.y, 4, 0, 7); ePctx.fill();
+      ePctx.beginPath(); ePctx.arc(p2.x, p2.y, 4, 0, 7); ePctx.fill();
+    }
+    if (units.length > 0) {
+      drawAx(units[0].front.x, units[0].front.y, units[0].W);
+      for (var ui2 = 1; ui2 < units.length; ui2++) {
+        var uu2 = units[ui2];
+        drawAx(uu2.front.x, uu2.front.y - 0.25 * uu2.L, uu2.W);
+        drawAx(uu2.front.x, uu2.front.y - 0.75 * uu2.L, uu2.W);
+      }
+    }
+    var hs = P({ x: 0, y: d1 });
     ePctx.fillStyle = "#222"; ePctx.beginPath(); ePctx.arc(hs.x, hs.y, 4, 0, 7); ePctx.fill();
   }
   function fillEVehInputs() {
