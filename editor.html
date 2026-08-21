@@ -298,7 +298,7 @@
           <div class="vm-field"><label>车头长度(后轴→前端)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
           <div class="vm-field"><label>车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
           <div class="vm-field"><label>轴距(后→前)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label>第五轮偏置(向后为正)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD1" step="0.1" min="0"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>第五轮偏置(向后为正)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD1" step="0.1" min="-5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
           <div class="vm-field"><label>挂车长度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD2" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD2" step="0.1" min="4" max="22"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD2" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
           <div class="vm-field"><label>挂车宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWTrail" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWTrail" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWTrail" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
           <div class="vm-field" style="margin-top:4px"><label>挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
@@ -811,6 +811,8 @@
     }
     return { TR: TRx, TL: TLx, N: N };
   }
+  // 挂车铰链间隙（绘制用）：车厢从铰点缩进 0.3m 露出铰链连接装置；物理/碰撞仍按全长
+  var TRAILER_GAP = 0.3;
   function drawStartTruck(st) {
     var sc = view.scale;
     var v = effectiveVehicle();
@@ -821,12 +823,17 @@
     // 挂车：直列预览（各节角度同车体角 th），依次铰接延伸
     var prevX = Hx, prevY = Hy;
     for (var i = 1; i <= v.N; i++) {
-      var ccx = prevX - (v.TL.d2 / 2) * cx, ccy = prevY - (v.TL.d2 / 2) * cy;
+      // 挂车车厢绘制留铰链间隙：长度 -TRAILER_GAP、中心向车头退 TRAILER_GAP/2；物理/碰撞仍按全长
+      var vL4 = v.TL.d2 - TRAILER_GAP;
+      var ccx = prevX - ((v.TL.d2 + TRAILER_GAP) / 2) * cx, ccy = prevY - ((v.TL.d2 + TRAILER_GAP) / 2) * cy;
       var rx = prevX - v.TL.d2 * cx, ry = prevY - v.TL.d2 * cy;
-      polyFillStroke(rectCorners(ccx, ccy, th, v.TL.d2, v.TL.w), "#dfe4ea", "#8d97a1", 1.4);
+      polyFillStroke(rectCorners(ccx, ccy, th, vL4, v.TL.w), "#dfe4ea", "#8d97a1", 1.4);
       var halfW2 = v.TL.w / 2 - 0.05;
       drawAxleAt(rx + 0.8 * cx, ry + 0.8 * cy, th, halfW2, 0.9, 0.45);
       drawAxleAt(rx + 2.1 * cx, ry + 2.1 * cy, th, halfW2, 0.9, 0.45);
+      // 铰链圆点：每节车厢前端连接点
+      var hS2 = toScreen(prevX, prevY);
+      ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS2.x, hS2.y, Math.max(3, 0.14 * sc), 0, 7); ctx.fill();
       prevX = rx; prevY = ry;
     }
     // 车头（红）
@@ -2803,15 +2810,16 @@
         d1 = parseFloat(eVehD1.value), d2 = parseFloat(eVehD2.value), wTrail = parseFloat(eVehWTrail.value),
         nT = parseInt(eVehTrailers.value, 10);
     if (!(Lf > 0)) Lf = v.TR.Lf; if (!(wCab > 0)) wCab = v.TR.w; if (!(L > 0)) L = v.TR.L;
-    if (!(d1 > 0)) d1 = v.TR.d1; if (!(d2 > 0)) d2 = v.TL.d2; if (!(wTrail > 0)) wTrail = v.TL.w;
+    if (!isFinite(d1)) d1 = v.TR.d1; if (!(d2 > 0)) d2 = v.TL.d2; if (!(wTrail > 0)) wTrail = v.TL.w;
     if (!(nT >= 0 && nT <= 5)) nT = v.N;
     var units = [];
     var pfY = -d1;  // 第五轮（首节前铰点）：后轴向后偏置 d1；纵向绘制车头朝上，负 y = 拖挂侧
     var cabL = Lf;  // 车头长：后轴 → 前端（前悬 = Lf - L）
     units.push({ cx: 0, cy: Lf / 2, ang: Math.PI / 2, L: cabL, W: wCab, type: "cab", front: { x: 0, y: pfY }, tail: { x: 0, y: 0 } });
     for (var i = 1; i <= nT; i++) {
-      var ccy = pfY - (d2 / 2), ry = pfY - d2;
-      units.push({ cx: 0, cy: ccy, ang: Math.PI / 2, L: d2, W: wTrail, type: "trailer", front: { x: 0, y: pfY }, tail: { x: 0, y: pfY - d2 } });
+      // 挂车车厢绘制留铰链间隙：长度 -TRAILER_GAP、中心向车头退 TRAILER_GAP/2；物理/碰撞仍按全长
+      var ccy = pfY - ((d2 + TRAILER_GAP) / 2), ry = pfY - d2;
+      units.push({ cx: 0, cy: ccy, ang: Math.PI / 2, L: d2 - TRAILER_GAP, W: wTrail, type: "trailer", front: { x: 0, y: pfY }, tail: { x: 0, y: pfY - d2 } });
       pfY = ry;
     }
     var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
@@ -2869,6 +2877,11 @@
     ePctx.strokeStyle = "#4a5560"; ePctx.lineWidth = 3;
     ePctx.beginPath(); ePctx.moveTo(hs.x, hs.y); ePctx.lineTo(cT.x, cT.y); ePctx.stroke();
     ePctx.fillStyle = "#222"; ePctx.beginPath(); ePctx.arc(hs.x, hs.y, 4, 0, 7); ePctx.fill();
+    // 铰链圆点：每节挂车前端连接点
+    for (var hi3 = 1; hi3 < units.length; hi3++) {
+      var hh3 = P(units[hi3].front);
+      ePctx.fillStyle = "#222"; ePctx.beginPath(); ePctx.arc(hh3.x, hh3.y, 4, 0, 7); ePctx.fill();
+    }
   }
   function fillEVehInputs() {
     var v = effectiveVehicle();
@@ -2887,8 +2900,8 @@
     var Lf = parseFloat(eVehLf.value), wCab = parseFloat(eVehWCab.value), L = parseFloat(eVehL.value),
         d1 = parseFloat(eVehD1.value), d2 = parseFloat(eVehD2.value), wTrail = parseFloat(eVehWTrail.value),
         nT = parseInt(eVehTrailers.value, 10);
-    if (!(isFinite(Lf)&&Lf>0 && isFinite(wCab)&&wCab>0 && isFinite(L)&&L>0 && isFinite(d1)&&d1>=0 && isFinite(d2)&&d2>0 && isFinite(wTrail)&&wTrail>0)) {
-      eVehMsg.textContent = "请输入有效数字（均需大于 0）"; return;
+    if (!(isFinite(Lf)&&Lf>0 && isFinite(wCab)&&wCab>0 && isFinite(L)&&L>0 && isFinite(d1) && isFinite(d2)&&d2>0 && isFinite(wTrail)&&wTrail>0)) {
+      eVehMsg.textContent = "请输入有效数字（长度/宽度需大于 0）"; return;
     }
     if (!(nT >= 0 && nT <= 5)) { eVehMsg.textContent = "挂车节数需为 0~5 的整数"; return; }
     if (!(Lf > L)) { eVehMsg.textContent = "车头长度需大于轴距（前轮才能在车厢内，前悬 = Lf - L）"; return; }
