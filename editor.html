@@ -336,9 +336,9 @@
 (function () {
   "use strict";
 
-  // ---------- 车辆尺寸（与游戏 index.html 一致）----------
-  var TR = { L: 4.0, d1: 0.7, Lf: 6.0, w: 2.4 };
-  var TL = { d2: 12.0, w: 2.5 };
+  // ---------- 车辆尺寸（默认几何参数固定取自 master：L:4.0, d1:0.7, Lf:6.0, w:2.4, d2:12.0, w:2.5）----------
+  var TR = { L: 4.0, d1: 0.7, Lf: 6.0, w: 2.4 };   // 轴距 / 第五轮偏置 / 车头长(后轴→前端) / 车头宽
+  var TL = { d2: 12.0, w: 2.5 };                  // 挂车长(牵引销→后轴) / 挂车宽
   var N_TRAILERS = 1;
   // 车辆参数化：与游戏共用 localStorage(ct_vehicle)，起点预览需与游戏一致
   function loadVehicleConfig() {

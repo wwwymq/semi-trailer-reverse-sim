@@ -667,9 +667,10 @@
   var VEHICLE_KEY = "ct_vehicle";
   var N_TRAILERS = 1;
   var userVehicle = null;   // 用户全局默认（来自 ct_vehicle）
+  // 默认车辆几何参数：固定取自 master 分支（L:4.0, d1:0.7, Lf:6.0, w:2.4, d2:12.0, w:2.5）
   var DEFAULT_VEHICLE = {
-    cab:     { L: TR.L, d1: TR.d1, Lf: TR.Lf, w: TR.w },
-    trailer: { d2: TL.d2, w: TL.w },
+    cab:     { L: 4.0, d1: 0.7, Lf: 6.0, w: 2.4 },   // 轴距 / 第五轮偏置 / 车头长(后轴→前端) / 车头宽
+    trailer: { d2: 12.0, w: 2.5 },                  // 挂车长(牵引销→后轴) / 挂车宽
     trailers: 1
   };
   function applyVehicle(v) {
