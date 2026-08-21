@@ -838,9 +838,11 @@
     var halfW1 = v.TR.w / 2 - 0.05;
     // 后桥：车厢后部内（后轴略前 0.1）
     // 后桥：第五轮位置（后轴前 d1）
-    drawAxleAt(st.x + v.TR.d1 * cx, st.y + v.TR.d1 * cy, th, halfW1, 0.9, 0.45);
+    // 后桥：车厢后部内（后轴略前 0.1）
+    drawAxleAt(st.x + 0.1 * cx, st.y + 0.1 * cy, th, halfW1, 0.9, 0.45);
     // 前桥(转向)：第五轮 + 轴距 L（真实轮距=物理轴距）
-    drawAxleAt(st.x + (v.TR.d1 + v.TR.L) * cx, st.y + (v.TR.d1 + v.TR.L) * cy, th, halfW1, 0.9, 0.45);
+    // 前桥(转向)：车厢内（车厢到 Lf/2）
+    drawAxleAt(st.x + (v.TR.Lf/2 - 0.5) * cx, st.y + (v.TR.Lf/2 - 0.5) * cy, th, halfW1, 0.9, 0.45);
     // 第五轮
     var hS = toScreen(Hx, Hy);
     ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS.x, hS.y, Math.max(3, 0.14 * sc), 0, 7); ctx.fill();
@@ -2852,8 +2854,8 @@
     }
     if (units.length > 0) {
       // 车头车轮（与游戏 drawTruck 一致）：前桥 + 后桥，均在车厢内
-      drawAx(units[0].cx + (d1 + L) * Math.cos(units[0].ang), units[0].cy + (d1 + L) * Math.sin(units[0].ang), units[0].W);
-      drawAx(units[0].cx + d1 * Math.cos(units[0].ang), units[0].cy + d1 * Math.sin(units[0].ang), units[0].W);
+      drawAx(units[0].cx + (Lf/2 - 0.5) * Math.cos(units[0].ang), units[0].cy + (Lf/2 - 0.5) * Math.sin(units[0].ang), units[0].W);
+      drawAx(units[0].cx + 0.1 * Math.cos(units[0].ang), units[0].cy + 0.1 * Math.sin(units[0].ang), units[0].W);
       for (var ui2 = 1; ui2 < units.length; ui2++) {
         var uu2 = units[ui2];
         drawAx(uu2.tail.x + 0.8 * Math.cos(uu2.ang), uu2.tail.y + 0.8 * Math.sin(uu2.ang), uu2.W);
@@ -2865,7 +2867,8 @@
     var cT = P(units[0].tail);
     ePctx.strokeStyle = "#4a5560"; ePctx.lineWidth = 3;
     ePctx.beginPath(); ePctx.moveTo(hs.x, hs.y); ePctx.lineTo(cT.x, cT.y); ePctx.stroke();
-    ePctx.fillStyle = "#222"; ePctx.beginPath(); ePctx.arc(cT.x, cT.y, 4, 0, 7); ePctx.fill();
+    // 铰链圆点画在车头前部（第五轮/挂车连接点，靠前）
+    ePctx.fillStyle = "#222"; ePctx.beginPath(); ePctx.arc(hs.x, hs.y, 4, 0, 7); ePctx.fill();
   }
   function fillEVehInputs() {
     var v = effectiveVehicle();
