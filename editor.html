@@ -281,6 +281,17 @@
   // ---------- 车辆尺寸（与游戏 index.html 一致）----------
   var TR = { L: 4.0, d1: 0.7, Lf: 6.0, w: 2.4 };
   var TL = { d2: 12.0, w: 2.5 };
+  // 车辆参数化：与游戏共用 localStorage(ct_vehicle)，起点预览需与游戏一致
+  function loadVehicleConfig() {
+    try {
+      var raw = localStorage.getItem("ct_vehicle");
+      if (!raw) return;
+      var c = JSON.parse(raw);
+      if (c && c.cab) Object.assign(TR, c.cab);
+      if (c && c.trailer) Object.assign(TL, c.trailer);
+    } catch (e) {}
+  }
+  loadVehicleConfig();
   var OBJECT_COLORS = ["#8a93a0", "#4caf50", "#b07cc9", "#e0a94a", "#5b9bd5", "#e07070"];
   var PATTERNS = [
     { id: "hatch", name: "斜纹(建筑)" },
