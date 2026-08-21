@@ -387,13 +387,18 @@
       <li>蓝色虚线 = 挂车预测轨迹，帮你预判甩尾</li>
     </ul>
     <button class="start-btn" id="gStartBtn">开始游戏</button>
+    <button class="start-btn" id="gVehicleBtn" style="background:#3a4452;color:#fff;margin-top:8px;">🚛 车辆设置</button>
+    <div style="margin-top:10px; display:flex; align-items:center; justify-content:center; gap:16px; flex-wrap:wrap; font-size:13px; color:#cdd6df;">
+      <span>车辆参数来源</span>
+      <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="vehSrc" value="level">关卡定义</label>
+      <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="vehSrc" value="global">全局定义</label>
+    </div>
     <button class="start-btn" id="gNewBtn" style="background:#2f6df0;color:#fff;margin-top:8px;">➕ 新建自定义关卡</button>
     <button class="start-btn" id="gModBtn" style="background:#3a4452;color:#fff;margin-top:8px;">✏️ 修改自定义关卡</button>
     <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
       <button class="tbtn" id="gImportBtn" style="flex:1;">📂 导入关卡</button>
       <button class="tbtn" id="gExportBtn" style="flex:1;">📤 导出关卡</button>
       <button class="tbtn" id="gDeleteLevelBtn" style="flex:1;">🗑 删除关卡</button>
-      <button class="tbtn" id="gVehicleBtn" style="flex:1;">🚛 车辆设置</button>
       <input type="file" id="gFileInput" accept=".json,application/json" style="display:none" />
     </div>
     <div id="gImportMsg" style="font-size:12px;color:#7fd1ff;text-align:center;min-height:18px;margin-top:6px;"></div>
@@ -684,11 +689,27 @@
     Object.assign(TL, DEFAULT_VEHICLE.trailer);
     N_TRAILERS = DEFAULT_VEHICLE.trailers || 1;
   }
-  // 进入关卡时：默认 → 用户全局 → 关卡 vehicle（关卡优先）
+  // 车辆参数来源：level=关卡定义优先（关卡无 vehicle 则回退全局）｜global=仅用全局定义
+  var VEH_SRC_KEY = "veh_src", vehSrc = "level";
+  function initVehSrc() {
+    try {
+      var v = localStorage.getItem(VEH_SRC_KEY);
+      if (v === "level" || v === "global") vehSrc = v;
+    } catch (e) {}
+    var rs = document.querySelectorAll('input[name="vehSrc"]');
+    for (var i = 0; i < rs.length; i++) {
+      rs[i].checked = (rs[i].value === vehSrc);
+      rs[i].addEventListener("change", function () {
+        vehSrc = this.value;
+        try { localStorage.setItem(VEH_SRC_KEY, vehSrc); } catch (e) {}
+      });
+    }
+  }
+  // 进入关卡时：默认 → 用户全局 →（关卡定义优先时）关卡 vehicle
   function loadVehicleForLevel(level) {
     resetVehicleToDefault();
     if (userVehicle) applyVehicle(userVehicle);
-    if (level && level.vehicle) applyVehicle(level.vehicle);
+    if (vehSrc === "level" && level && level.vehicle) applyVehicle(level.vehicle);
   }
   function loadVehicleConfig() {
     try {
@@ -698,6 +719,7 @@
     } catch (e) { userVehicle = null; }
   }
   loadVehicleConfig();
+  initVehSrc();
   var MAX_STEER = 0.60;      // ~34° 更大转向角，甩尾更易打出来
   var STEER_RATE = 1.25;
   var RETURN_RATE = 2.3;
