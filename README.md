@@ -11,7 +11,7 @@
 
 > 注：原 `半挂车倒车模拟_v1.0.html`（独立游戏版）、`editor.html`（独立编辑器版）、`半挂倒车模拟.html`（旧版）已停用删除，不再维护；所有功能统一由本文件承载。
 
-> 注意：`关卡/内置08_8 斜车位.json` 文件内 `name` 字段仍为旧名「8 靠台锥桶门」（代码内嵌版已修正为「8 斜车位」，磁盘文件未同步）。
+> 注意：内置关卡 JSON 的 `name`、车辆等字段即唯一真相来源——HTML 内两处 `BUILTIN_LEVELS` 由脚本从 `关卡/*.json` 同步生成（见「开发与验证流程」），改关卡必须重新同步 HTML，否则游戏/编辑器会读旧值。
 
 ## 关卡 JSON 契约
 
@@ -43,7 +43,7 @@
 | `objects` | 物体数组：`poly` 多边形、`color` 颜色、`pattern` 纹样（hatch 斜纹/dot 圆点/solid/none）、`ang` 朝向、`solid` 碰撞开关（false = 装饰，不参与碰撞）、`label` 标签 |
 | `viewport` | 初始显示范围 {x,y,w,h}，null = 自动取景 |
 | `follow` | 跟随灵敏度（0.2~3，默认 1） |
-| `vehicle` | 本关专用车辆参数（可选）：`{cab:{L,d1,Lf,w}, trailer:{d2,w}, trailers}`；`null`/缺省 = 继承全局/默认。`trailers` 为拖挂节数 0~5。**内置关卡均携带与全局默认一致的车辆定义**，关卡文件自包含 |
+| `vehicle` | 本关专用车辆参数（可选）：`{cab:{L,d1,Lf,w,back,color}, trailer:{d2,w,f,br,color}, trailers}`；`null`/缺省 = 继承全局/默认。`trailers` 为拖挂节数 0~5。**内置关卡均已写入与全局默认一致的车辆定义**（含后悬 `br`），关卡文件自包含 |
 
 ## 游戏功能
 
@@ -76,10 +76,25 @@
 2. node 运行时测试：游戏/编辑器逻辑均在 IIFE 内，无法外部直调 —— 提取 `<script>` 源码，在最后一个 `})();` 前注入测试块（可访问 IIFE 内部函数/变量），配 DOM/canvas/localStorage 桩（Proxy 全 no-op ctx、getElementById 缓存同元素），`new Function(...)` 注入桩后执行，断言结果写回 `window.__TEST_RESULTS__`
 3. Edge headless（`msedge.exe --headless=new --dump-dom --enable-logging=stderr`）真实运行抓 Uncaught 错误 + DOM 元素存在性
 
+## 调试经验 / 易踩的坑
+
+- **数据三处副本，必须同步**：默认车辆几何参数分散在 4 个位置——游戏段 `DEFAULT_VEHICLE`、`TR/TL` 兼容层、编辑器段 `DEFAULT_VEHICLE`、`TR/TL` 兼容层。任何默认值改动要四处一起改（或抽成单源）。挂车几何 = `d2 + f + br`（铰接点→后轴 + 前悬 + 后悬），调长时**总长守恒**（减 `d2` 必加 `br`）。
+- **关卡数据两处真相**：`关卡/*.json` 是磁盘真相，但主页与挑战关用的是 HTML 内硬编码的两处 `BUILTIN_LEVELS`（游戏段 / 编辑器段各一）。改 JSON 后**必须用脚本把 `BUILTIN_LEVELS` 重新同步**（见下），否则运行时仍是旧值——这是「关卡里定义的还是旧参数」的根因。
+  ```python
+  # 同步脚本思路：读取 关卡/内置*.json（按名排序）→ json.dumps(indent=2) →
+  # re.sub(r'var BUILTIN_LEVELS = \[.*?\];\n', 新块, html, count=2, flags=DOTALL)
+  # 数组内部字符串不含 "];"，非贪婪匹配安全
+  ```
+- **输入填充优先 DOM 旧值会覆盖新状态**：「恢复默认 / 继承全局」调用 `rebuild*TrailerFields` 时，挂车字段取 `old[i] || TRAILERS[i]`，其中 `old` 从当前 DOM 输入框读旧值，会**优先于**新默认 → 旧值残留。修复：填充输入时加 `forceDefault` 参数，忽略 DOM 旧值（`fillVehicleInputs(true)` / `rebuildEVehTrailerFields(true)`）。
+- **编辑器↔游戏切换的来源标记**：`gameBridge.onActivate(opt)` 按 `opt.fromEditor` / `opt.reloadCustom` / `opt.cancel` 区分三种进入来源，决定「开玩」还是「回主页」。三者混淆会导致「测试进游戏↔游戏返回编辑↔编辑器返回主页」闭环错乱。任一返回入口都要正确设置 `gCameFromEditor`。
+- **单文件多 script 段作用域**：游戏段为全局脚本、`semiSwitch` 在末尾，`gameBridge` 须在 `semiSwitch` 调用前已定义（变量提升只管声明，不管赋值时机）。
+- **中文文件名**：git/命令行需加引号；`git mv` 改名可保留历史（相似度 >50% 记为 rename），且改名后务必同步文件内硬编码的旧文件名引用（如 `window.open("...v2.x.html")`）与文档。
+
 ## 迭代记录
 
 | 提交 | 内容 |
 |---|---|
+| `v2.1b` | fix: 默认挂车后悬太短 → 默认参数 `br` 1.2→2.0、`d2` 12.8→12.0（全长 15.5m 不变）；「恢复默认/继承全局」重建挂车字段时忽略 DOM 旧输入（`forceDefault`）修复旧值覆盖；**修复致命 bug**：HTML 内两处硬编码 `BUILTIN_LEVELS` 未与 `关卡/*.json` 同步，导致关卡车辆读到旧参数，已用脚本重新同步 11 内置关 |
 | `v2.1` | fix: 编辑器测试↔游戏返回闭环修复（测试进游戏、游戏返回编辑器、编辑器保存/取消返回游戏主页；区分 fromEditor 与 reloadCustom/cancel 来源）；版本号升 v2.1 |
 | `12ec3b0` | feat: 车辆设置改为全屏页面（复用游戏运行界面 #gApp 三段式：顶栏HUD/主体两栏/底栏），取代对话框；预览窄列+高度充满；数字输入框 grid 填满、颜色色块紧凑对称 |
 | `ae2c4b8` | style: 修改自定义关卡按钮单独配色（柔和紫 #9b7fc2），与车辆设置区分 |
