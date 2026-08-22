@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>半挂车倒车模拟 v2.0（游戏 + 编辑器）</title>
+<title>半挂车倒车模拟 v2.1（游戏 + 编辑器）</title>
 <style>
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -64,14 +64,14 @@
     box-shadow: 0 20px 60px rgba(0,0,0,.5);
   }
   /* 车辆参数设置：完全照抄游戏运行界面（#gApp 三段式），不是对话框 */
-  #gVehicleModal {
+  #gVehicleModal, #vehModal {
     position: fixed; inset: 0; z-index: 30; background: #11151a;
     display: flex; flex-direction: column; overflow: hidden;
     color: #e8edf2;
   }
-  #gVehicleModal.hidden { display: none; }
-  /* form 作为 #gVehicleModal 的 flex 子项填满，避免 display:contents 的不确定行为 */
-  #gVehForm { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  #gVehicleModal.hidden, #vehModal.hidden { display: none; }
+  /* form 作为 #gVehicleModal / #vehModal 的 flex 子项填满 */
+  #gVehForm, #eVehForm { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   /* 顶栏：完全照抄 #gHud（游戏 HUD 条） */
   .gv-top {
     display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between;
@@ -98,15 +98,15 @@
     display: flex; align-items: center; justify-content: center;
     min-width: 0;
   }
-  /* 底栏：完全照抄 #gFooter */
+  /* 底栏：按钮栏 + 消息栏，消息单独一行放最下面 */
   .gv-bottom {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
     padding: 6px 14px; background: #3a4453; border-top: 1px solid #242c36; z-index: 6;
-    flex: none; flex-wrap: wrap;
+    flex: none;
   }
-  .gv-bottom .gv-msg { color: #ffb454; font-size: 12px; text-align: center; flex: 1; min-height: 16px; }
-  .gv-bottom .gv-actions { display: flex; gap: 10px; }
+  .gv-bottom .gv-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .gv-bottom .gv-actions .tbtn { width: 160px; height: 44px; font-size: 14px; }
+  .gv-bottom .gv-msg { color: #ffb454; font-size: 12px; text-align: center; min-height: 16px; width: 100%; }
   /* 字段表单在深色面板上的可读性 */
   .gv-left .vm-field label { color: #ffd24a; font-size: 13px; margin-bottom: 5px; }
   .gv-left .vm-group-title { color: #7fd1ff; margin: 12px 0 8px; padding-left: 8px; border-left: 3px solid #2f6df0; font-size: 12px; letter-spacing: .5px; }
@@ -134,7 +134,7 @@
     gap: 6px; align-items: center; width: 100%; box-sizing: border-box;
   }
   /* 预览画布：填满整个预览列（高度充满空间），浅色背景保留以便看清车辆模型 */
-  #gVehPreview { display: block; width: 100%; height: 100%; background: #e8ecef; border-radius: 6px; }
+  #gVehPreview, #eVehPreview { display: block; width: 100%; height: 100%; background: #e8ecef; border-radius: 6px; }
   .vm-hint { font-size: 12px; color: #9aa7b4; margin-bottom: 14px; }
   .vm-form { margin: 0; }
   .vm-group { margin-bottom: 4px; }
@@ -303,11 +303,11 @@
   .tbtn.warn { background: #ff7043; color: #2a0e00; }
   .tbtn:disabled { opacity: .4; cursor: not-allowed; }
   .tool-btn { padding: 7px 10px; font-size: 12px; }
-  /* 编辑器工具栏内的 input 紧凑样式；限定在 #editorView，避免影响车辆设置等其它模块 */
-  #editorView input[type=number] { width: 56px; padding: 5px; border-radius: 6px; border: 1px solid #2a323c;
+  /* 编辑器工具栏（顶栏）内的 input 紧凑样式；严格限定在 #topBar，避免泄漏到车辆设置/属性面板 */
+  #editorView #topBar input[type=number] { width: 56px; padding: 5px; border-radius: 6px; border: 1px solid #2a323c;
     background: #0f141a; color: #e8edf2; font-size: 13px; }
-  #editorView input[type=text] { padding: 5px 8px; border-radius: 6px; border: 1px solid #2a323c; background: #0f141a; color: #e8edf2; }
-  #editorView input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid #2a323c; border-radius: 6px; background: #0f141a; cursor: pointer; }
+  #editorView #topBar input[type=text] { padding: 5px 8px; border-radius: 6px; border: 1px solid #2a323c; background: #0f141a; color: #e8edf2; }
+  #editorView #topBar input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid #2a323c; border-radius: 6px; background: #0f141a; cursor: pointer; }
 
   /* 主区三栏 */
   #main { display: flex; flex: 1; min-height: 0; }
@@ -517,15 +517,16 @@
     <div class="gv-left">
       <div class="vm-group">
         <div class="vm-group-title">牵引车头</div>
-        <div class="vm-field"><label for="gVehLf">车头长度(后轴→前端)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-        <div class="vm-field"><label for="gVehWCab">车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-        <div class="vm-field"><label for="gVehL">轴距（后轴 → 前轴）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-        <div class="vm-field"><label for="gVehD1">第五轮偏置(向后为正)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehD1" step="0.1" min="-5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehLf">车头长度(后轴→前端)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehLf" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehWCab">车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehWCab" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehL">轴距（后轴 → 前轴）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehL" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehD1">第五轮偏置(向后为正)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehD1" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehBack">车头后悬(双后轴)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehBack" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehBack" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="gVehBack" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
         <div class="vm-field"><label for="gVehCabColor">车头颜色</label><input type="color" id="gVehCabColor" class="vm-color" value="#e23b3b" /></div>
       </div>
       <div class="vm-group">
         <div class="vm-group-title">挂车（逐节定义）</div>
-        <div class="vm-field"><label for="gVehTrailers">挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+        <div class="vm-field"><label for="gVehTrailers">挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="gVehTrailers" step="1"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="gVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
         <div id="gVehTrailerFields"></div>
       </div>
     </div>
@@ -536,11 +537,11 @@
   </div>
   <!-- 底栏（照抄 #gFooter） -->
   <div class="gv-bottom">
-    <span class="gv-msg" id="gVehMsg"></span>
     <div class="gv-actions">
       <button class="tbtn" id="gVehReset" type="button">↺ 恢复默认</button>
       <button class="tbtn primary" id="gVehSave" type="submit">✓ 保存</button>
     </div>
+    <span class="gv-msg" id="gVehMsg"></span>
   </div>
   </form>
 </div>
@@ -703,33 +704,45 @@
 </div>
 
 <!-- 编辑器：本关车辆参数（含模型预览） -->
-<div id="vehModal" class="em-modal hidden">
-  <div class="modal-box" style="max-width:520px">
-    <form onsubmit="return false;">
-      <div class="vm-head">🚛 本关车辆参数 <span class="vm-sub">单位：米 · 每节可独立定义长宽与颜色</span></div>
-      <div class="vm-body">
-        <div class="vm-list">
-          <div class="vm-field"><label>车头长度(后轴→前端)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehLf" step="0.1" min="2" max="14"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label>车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWCab" step="0.1" min="1.5" max="3.5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label>轴距(后→前)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehL" step="0.1" min="2" max="8"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label>第五轮偏置(向后为正)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD1" step="0.1" min="-5"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-          <div class="vm-field"><label for="eVehCabColor">车头颜色</label><div class="vm-input-wrap"><input type="color" id="eVehCabColor" class="vm-color" value="#e23b3b" /></div></div>
+<div id="vehModal" class="hidden">
+  <form id="eVehForm" onsubmit="return false;">
+    <div class="gv-top">
+      <div class="gv-head">
+        <div class="gv-title">🚛 本关车辆参数</div>
+        <div class="gv-sub">单位：米 · 每节可独立定义长宽与颜色</div>
+      </div>
+      <button class="tbtn" id="eVehClose" type="button">✕ 关闭</button>
+    </div>
+    <div class="gv-body">
+      <div class="gv-left">
+        <div class="vm-group">
+          <div class="vm-group-title">牵引车头</div>
+          <div class="vm-field"><label>车头长度(后轴→前端)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehLf" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehLf" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehLf" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>车头宽度</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehWCab" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehWCab" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehWCab" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>轴距(后→前)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehL" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehL" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehL" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>第五轮偏置(向后为正)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehD1" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehD1" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehD1" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label>车头后悬(双后轴)</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehBack" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehBack" step="0.1"><span class="vm-u">m</span></div><button type="button" class="vm-step" data-target="eVehBack" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
+          <div class="vm-field"><label for="eVehCabColor">车头颜色</label><input type="color" id="eVehCabColor" class="vm-color" value="#e23b3b" /></div>
+        </div>
+        <div class="vm-group">
+          <div class="vm-group-title">挂车（逐节定义）</div>
+          <div class="vm-field"><label>挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehTrailers" step="1"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
           <div id="eVehTrailerFields"></div>
-          <div class="vm-field" style="margin-top:4px"><label>挂车节数（0 = 仅车头）</label><div class="vm-input-wrap"><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="-1" tabindex="-1" aria-label="减少">−</button><div class="vm-box"><input type="number" id="eVehTrailers" step="1" min="0" max="5"><span class="vm-u">节</span></div><button type="button" class="vm-step" data-target="eVehTrailers" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>
-        </div>
-        <div class="vm-preview-col">
-          <div class="vm-preview-label">车辆模型</div>
-          <canvas id="eVehPreview" class="vm-preview"></canvas>
         </div>
       </div>
-      <div style="display:flex;gap:8px;margin-top:14px">
-        <button class="tbtn" id="eVehInherit" style="flex:1">↺ 继承全局</button>
-        <button class="tbtn" id="eVehClose" style="flex:1">✕ 关闭</button>
-        <button class="tbtn primary" id="eVehApply" style="flex:1.4">✓ 应用到本关</button>
+      <div class="gv-right">
+        <canvas id="eVehPreview"></canvas>
       </div>
-      <div id="eVehMsg" style="font-size:12px;color:#ffb454;text-align:center;min-height:16px;margin-top:8px"></div>
-    </form>
-  </div>
+    </div>
+    <div class="gv-bottom">
+      <div class="gv-actions">
+        <button class="tbtn" id="eVehInherit" type="button">↺ 继承全局</button>
+        <button class="tbtn" id="eVehCancel" type="button">✕ 取消</button>
+        <button class="tbtn primary" id="eVehApply" type="submit">✓ 应用并返回</button>
+      </div>
+      <span class="gv-msg" id="eVehMsg"></span>
+    </div>
+  </form>
 </div>
 
 </div>
@@ -759,13 +772,16 @@
   var WORLD_W = 40, WORLD_H = 58;
   var TR = {                 // 牵引车（车头）
     L: 4.0,                  // 轴距（后轴->前轴）
-    d1: 0.7,                 // 后轴 -> 第五轮(牵引销)，向后为正（拖挂侧）
+    d1: 0.0,                 // 后轴 -> 第五轮(牵引销)，向后为正；真实鞍座位于后轴中心，故默认 0
     Lf: 6.0,                 // 车头长度（后轴向前）
-    w: 2.4                   // 车头宽
+    w: 2.4,                  // 车头宽
+    back: 0.6                // 后悬：车尾保险杠在后轴后方距离；车头为双后轴，关于后轴对称
   };
   var TL = {                 // 挂车（车厢）
-    d2: 12.0,                // 牵引销 -> 挂车后轴
-    w: 2.5                   // 挂车宽
+    d2: 12.0,                // 铰接点(前车后轴中心) -> 本节后轴中心
+    w: 2.5,                  // 挂车宽
+    f: 1.8,                  // 前悬：车厢前端超过铰接点、搭在前车上的长度
+    br: 1.0                  // 后悬：车厢后端超出本节后轴、覆盖双后轮的长度
   };
   // 车辆参数化：默认常量写在上面；若本地存过自定义配置则覆盖 TR/TL，下游物理/碰撞/绘制全部自动生效
   // ===== 车辆参数化 =====
@@ -776,8 +792,8 @@
   var userVehicle = null;   // 用户全局默认（来自 ct_vehicle）
   // 默认车辆几何参数：固定取自 master 分支（L:4.0, d1:0.7, Lf:6.0, w:2.4, d2:12.0, w:2.5）
   var DEFAULT_VEHICLE = {
-    cab:     { L: 4.0, d1: 0.7, Lf: 6.0, w: 2.4, color: "#e23b3b" },   // 轴距 / 第五轮偏置 / 车头长(后轴→前端) / 车头宽 / 车头颜色
-    trailer: { d2: 12.0, w: 2.5, color: "#dfe4ea" },                  // 挂车长(牵引销→后轴) / 挂车宽 / 挂车颜色
+    cab:     { L: 4.1, d1: 0.0, Lf: 6.0, w: 2.5, back: 1.5, color: "#e23b3b" },   // 轴距 / 第五轮偏置 / 车头长(后轴→前端) / 车头宽 / 后悬 / 车头颜色
+    trailer: { d2: 12.8, w: 2.5, f: 1.5, br: 1.2, color: "#dfe4ea" }, // 铰接点→后轴 / 挂车宽 / 前悬(搭在前车上) / 后悬(覆盖双后轮) / 挂车颜色
     trailers: 1
   };
   // 每节挂车独立参数数组 [{d2,w,color}, ...]；TL/N_TRAILERS 为兼容层（TL=第1节，N_TRAILERS=节数）
@@ -796,6 +812,8 @@
     return {
       d2: (t && isFinite(t.d2) && t.d2 > 0) ? t.d2 : fb.d2,
       w:  (t && isFinite(t.w) && t.w > 0) ? t.w : fb.w,
+      f:  (t && isFinite(t.f) && t.f >= 0) ? t.f : fb.f,
+      br: (t && isFinite(t.br) && t.br >= 0) ? t.br : fb.br,
       color: (t && t.color) ? t.color : fb.color
     };
   }
@@ -808,7 +826,7 @@
       for (var i = 0; i < n; i++) out.push(normTrailer(listOrNum[i], fb));
     } else {
       var n2 = Math.max(0, Math.min(5, Math.round(listOrNum == null ? 1 : listOrNum)));
-      for (var j = 0; j < n2; j++) out.push({ d2: fb.d2, w: fb.w, color: fb.color });
+      for (var j = 0; j < n2; j++) out.push({ d2: fb.d2, w: fb.w, f: fb.f, br: fb.br, color: fb.color });
     }
     return out;
   }
@@ -927,8 +945,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -988,8 +1006,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -1102,8 +1120,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -1242,8 +1260,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -1330,8 +1348,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -1418,8 +1436,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -1506,8 +1524,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -1672,8 +1690,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -1786,8 +1804,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -1900,8 +1918,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     }
@@ -2097,33 +2115,42 @@
 
   // 由状态 s {x,y,th:[车头,挂车1..N]} 计算车辆各单元几何
   // 返回 units: [{type,cx,cy,ang,L,W,color,stroke,front:{x,y},tail:{x,y}}]，units[0]=车头
+  // 真实结构：铰接点(第五轮/kingpin)位于前车后轴中心；后车车厢前端向前伸出一段前悬 f，搭在前车上。
   function rigGeom(s) {
     var units = [];
     var th0 = s.th[0];
     // 参考点 = 后轴（state 原点，自行车模型）
-    // 第五轮（首节前铰点）：后轴向拖挂侧偏置 d1（向后为正）
+    // 第五轮（首节前铰点）：默认在后轴中心（d1=0）；兼容 d1 偏置
     var H0x = s.x - TR.d1 * Math.cos(th0), H0y = s.y - TR.d1 * Math.sin(th0);
-    // 车头：车厢 = [后轴, 后轴+Lf]，前悬 = Lf - 轴距 L（有定义）
-    var cabCX = s.x + (TR.Lf / 2) * Math.cos(th0);
-    var cabCY = s.y + (TR.Lf / 2) * Math.sin(th0);
-    var cabTailX = s.x, cabTailY = s.y;                         // 车厢后端 = 后轴
+    // 车头：车厢 = [后轴-back, 后轴+Lf]；车头为双后轴，关于后轴对称
+    var cabBack = TR.back, cabL = TR.Lf + cabBack;
+    var cabCX = s.x + (TR.Lf / 2 - cabBack / 2) * Math.cos(th0);
+    var cabCY = s.y + (TR.Lf / 2 - cabBack / 2) * Math.sin(th0);
+    var cabTailX = s.x - cabBack * Math.cos(th0), cabTailY = s.y - cabBack * Math.sin(th0); // 车尾保险杠（后轴后方 back）
     var cabColor = TR.color || DEFAULT_VEHICLE.cab.color;
-    units.push({ type: "cab", cx: cabCX, cy: cabCY, ang: th0, L: TR.Lf, W: TR.w,
+    units.push({ type: "cab", cx: cabCX, cy: cabCY, ang: th0, L: cabL, W: TR.w,
       color: cabColor, stroke: darken(cabColor),
       front: { x: H0x, y: H0y }, tail: { x: cabTailX, y: cabTailY } });
     var prevFront = { x: H0x, y: H0y };
     for (var i = 1; i <= N_TRAILERS; i++) {
       var t_i = TRAILERS[i - 1] || TL;
-      var L_i = t_i.d2, W_i = t_i.w;
+      var L_i = t_i.d2, W_i = t_i.w, f_i = (t_i.f != null ? t_i.f : TL.f), br_i = (t_i.br != null ? t_i.br : TL.br);
       var col_i = t_i.color || DEFAULT_VEHICLE.trailer.color;
       var thi = s.th[i];
-      var ccx = prevFront.x - (L_i / 2) * Math.cos(thi);
-      var ccy = prevFront.y - (L_i / 2) * Math.sin(thi);
+      // 铰接点(prevFront) = 前车后轴中心；rx,ry = 本节后轴中心
       var rx = prevFront.x - L_i * Math.cos(thi);
       var ry = prevFront.y - L_i * Math.sin(thi);
-      units.push({ type: "trailer", cx: ccx, cy: ccy, ang: thi, L: L_i, W: W_i,
+      // 车厢体：前端在铰接点前方 f_i（搭在前车），后端在本节后轴后方 br_i（覆盖双后轮）
+      var bodyFrontX = prevFront.x + f_i * Math.cos(thi);
+      var bodyFrontY = prevFront.y + f_i * Math.sin(thi);
+      var bodyRearX = rx - br_i * Math.cos(thi);
+      var bodyRearY = ry - br_i * Math.sin(thi);
+      var bodyL = L_i + f_i + br_i;
+      var ccx = (bodyFrontX + bodyRearX) / 2;
+      var ccy = (bodyFrontY + bodyRearY) / 2;
+      units.push({ type: "trailer", cx: ccx, cy: ccy, ang: thi, L: bodyL, W: W_i,
         color: col_i, stroke: darken(col_i),
-        front: { x: prevFront.x, y: prevFront.y }, tail: { x: rx, y: ry } });
+        front: { x: prevFront.x, y: prevFront.y }, tail: { x: rx, y: ry }, f: f_i, br: br_i });
       prevFront = { x: rx, y: ry };
     }
     return units;
@@ -2480,35 +2507,22 @@
     var s = state;
     var units = rigGeom(s);
     // 先画挂车（灰色），再画车头（红色）覆盖
-    // 挂车车厢绘制留铰链间隙：长度 -TRAILER_GAP、中心向车头退 TRAILER_GAP/2，露出铰链；物理/碰撞仍按全长
-    for (var i = units.length - 1; i >= 1; i--) {
-      var u = units[i];
-      var vL = u.L - TRAILER_GAP;
-      var vcx = u.cx - (TRAILER_GAP / 2) * Math.cos(u.ang), vcy = u.cy - (TRAILER_GAP / 2) * Math.sin(u.ang);
-      var cs = corners(vcx, vcy, u.ang, vL, u.W);
-      drawBody(cs, u.color, u.stroke, vL, u.W);
-      var halfW = u.W / 2 - 0.05;
-      // 挂车车轮：尾端双后桥（车厢后部，tail 不变）
-      drawAxle(u.tail.x + 0.8 * Math.cos(u.ang), u.tail.y + 0.8 * Math.sin(u.ang), u.ang, halfW, 0.9, 0.45);
-      drawAxle(u.tail.x + 2.1 * Math.cos(u.ang), u.tail.y + 2.1 * Math.sin(u.ang), u.ang, halfW, 0.9, 0.45);
-      // 铰链圆点：每节车厢前端连接点
-      var hS = W2S(u.front.x, u.front.y);
-      ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS.x, hS.y, 4, 0, 7); ctx.fill();
-    }
+    // 绘制顺序：先画车头（底层），再按 1..N 画挂车——后车图层在前车上方（搭接处正确遮挡）
     var cab = units[0];
     var ccs = corners(cab.cx, cab.cy, cab.ang, cab.L, cab.W);
     drawBody(ccs, cab.color, cab.stroke, cab.L, cab.W);
-    // 第五轮连接：连接杆（第五轮→车厢后端），铰链圆点画在第五轮（后轴后方 d1）
+    // 驾驶舱细节：车头前端（朝前方向）画驾驶室色块 + 车窗
+    drawCab(cab);
+    // 第五轮连接：铰接点 front(默认后轴中心) -> 车尾后轴 cT
     var hS = W2S(cab.front.x, cab.front.y);
     var cT = W2S(cab.tail.x, cab.tail.y);
     ctx.strokeStyle = "#4a5560"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(hS.x, hS.y); ctx.lineTo(cT.x, cT.y); ctx.stroke();
-    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS.x, hS.y, 4, 0, 7); ctx.fill();
     var th0 = s.th[0];
     var halfW1 = TR.w / 2 - 0.05;
-    // 前桥(转向)：位置 = 后轴 + (Lf - 1.3) × cos（前桥距车头前端固定 1.3m 前悬）
+    // 前桥(转向)：位置 = 后轴 + 轴距 L × cos（轴距生效，前悬 = Lf - L）
     // 阿克曼几何——左右轮各有独立主销，各自绕自身转轴转动，内轮转角更大
-    var axX = s.x + (TR.Lf - 1.3) * Math.cos(th0), axY = s.y + (TR.Lf - 1.3) * Math.sin(th0);
+    var axX = s.x + TR.L * Math.cos(th0), axY = s.y + TR.L * Math.sin(th0);
     var px1 = -Math.sin(th0), py1 = Math.cos(th0);
     var lWX = axX + px1 * halfW1, lWY = axY + py1 * halfW1;   // 左轮主销
     var rWX = axX - px1 * halfW1, rWY = axY - py1 * halfW1;   // 右轮主销
@@ -2523,8 +2537,50 @@
     }
     drawWheel(lWX, lWY, aL, 0.9, 0.45);
     drawWheel(rWX, rWY, aR, 0.9, 0.45);
-    // 后桥(不转向)：后轴前方 0.7m（车厢后端内侧）
-    drawAxle(s.x + 0.7 * Math.cos(th0), s.y + 0.7 * Math.sin(th0), th0, halfW1, 0.9, 0.45);
+    // 后桥(不转向)：车头双后桥关于后轴中心 s.x 对称（轴间距 1.3m）
+    drawAxle(s.x + 0.65 * Math.cos(th0), s.y + 0.65 * Math.sin(th0), th0, halfW1, 0.9, 0.45);
+    drawAxle(s.x - 0.65 * Math.cos(th0), s.y - 0.65 * Math.sin(th0), th0, halfW1, 0.9, 0.45);
+    // 挂车（后车覆盖在前车上方）
+    for (var i = 1; i < units.length; i++) {
+      var u = units[i];
+      // 挂车车厢含前悬 f、后悬 br，搭在前车上并覆盖双后轮
+      var cs = corners(u.cx, u.cy, u.ang, u.L, u.W);
+      drawBody(cs, u.color, u.stroke, u.L, u.W);
+      // 车厢前端搭在前车上的"鹅颈"色块（铰接点 -> 车厢前端 f）
+      var neckFx = u.front.x + u.f * Math.cos(u.ang), neckFy = u.front.y + u.f * Math.sin(u.ang);
+      var neckA = W2S(u.front.x, u.front.y), neckB = W2S(neckFx, neckFy);
+      ctx.strokeStyle = darken(u.color); ctx.lineWidth = Math.max(6, u.W * cam.scale * 0.5);
+      ctx.beginPath(); ctx.moveTo(neckA.x, neckA.y); ctx.lineTo(neckB.x, neckB.y); ctx.stroke();
+      var halfW = u.W / 2 - 0.05;
+      // 挂车双后桥关于后轴中心 tail 对称（轴间距 1.3m）+ 轴间连接线
+      var ax1x = u.tail.x + 0.65 * Math.cos(u.ang), ax1y = u.tail.y + 0.65 * Math.sin(u.ang);
+      var ax2x = u.tail.x - 0.65 * Math.cos(u.ang), ax2y = u.tail.y - 0.65 * Math.sin(u.ang);
+      drawAxle(ax1x, ax1y, u.ang, halfW, 0.9, 0.45);
+      drawAxle(ax2x, ax2y, u.ang, halfW, 0.9, 0.45);
+      // 铰链圆点：铰接点 = 前车后轴中心
+      var hS2 = W2S(u.front.x, u.front.y);
+      ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS2.x, hS2.y, 4, 0, 7); ctx.fill();
+    }
+  }
+
+  // 车头驾驶舱细节：在车头矩形前段画驾驶室色块 + 车窗（朝前方向为 +ang）
+  function drawCab(cab) {
+    var th = cab.ang;
+    // 驾驶室长度 2.0m，位于车头最前端（后轴 + (Lf-2.0) ~ 后轴 + Lf）
+    var cabLen = Math.min(2.0, cab.L - 0.4);
+    var frontX = cab.cx + (cab.L / 2) * Math.cos(th), frontY = cab.cy + (cab.L / 2) * Math.sin(th);
+    var cX = frontX - (cabLen / 2) * Math.cos(th), cY = frontY - (cabLen / 2) * Math.sin(th);
+    var cs = corners(cX, cY, th, cabLen, cab.W * 0.96);
+    drawBody(cs, darken(cab.color), darken(cab.color), cabLen, cab.W * 0.96);
+    // 前挡风玻璃：车头最前端横向矩形，与预览一致（俯视简化）
+    var winCX = frontX - 0.25 * Math.cos(th), winCY = frontY - 0.25 * Math.sin(th);
+    var wcs = corners(winCX, winCY, th, 0.4, cab.W * 0.9);
+    drawBody(wcs, "#bfe3ff", "#bfe3ff", 0.4, cab.W * 0.9);
+  }
+  function drawWin(wx, wy, ang, sz) {
+    var a = W2S(wx, wy);
+    ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(ang);
+    ctx.fillRect(-sz / 2, -sz / 2, sz, sz); ctx.restore();
   }
 
   function drawBody(pts, fill, stroke, L, W) {
@@ -2663,6 +2719,11 @@
   document.getElementById("gBBack").addEventListener("click", function(){
     running = false;
     document.getElementById("gWinPanel").style.display = "none";
+    if (gCameFromEditor) {
+      // 从编辑器「测试」进入：返回编辑器而非主页
+      gCameFromEditor = false;
+      if (window.semiSwitch) { window.semiSwitch("editor"); return; }
+    }
     document.getElementById("gStartPanel").style.display = "block";
     document.getElementById("gOverlay").classList.remove("hidden");
   });
@@ -2830,6 +2891,7 @@
   var vehicleModal = document.getElementById("gVehicleModal");
   var vehLf = document.getElementById("gVehLf"), vehWCab = document.getElementById("gVehWCab"),
       vehL = document.getElementById("gVehL"), vehD1 = document.getElementById("gVehD1"),
+      vehBack = document.getElementById("gVehBack"),
       vehCabColor = document.getElementById("gVehCabColor"),
       vehTrailers = document.getElementById("gVehTrailers"),
       vehTrailerFields = document.getElementById("gVehTrailerFields"),
@@ -2843,18 +2905,21 @@
     vehPreview.width = w * vehPrevDPR; vehPreview.height = h * vehPrevDPR;
     pctx.setTransform(vehPrevDPR, 0, 0, vehPrevDPR, 0, 0);
   }
-  // 从当前 DOM 读取已渲染的每节挂车字段值 [{d2,w,color}]
+  // 从当前 DOM 读取已渲染的每节挂车字段值 [{d2,w,f,color}]
   function collectTrailerInputs() {
     var out = [];
     if (!vehTrailerFields) return out;
     var rows = vehTrailerFields.querySelectorAll(".vm-trail");
     for (var i = 0; i < rows.length; i++) {
-      var elL = rows[i].querySelector("[data-len]"), elW = rows[i].querySelector("[data-wid]"), elC = rows[i].querySelector("[data-col]");
+      var elL = rows[i].querySelector("[data-len]"), elW = rows[i].querySelector("[data-wid]"),
+          elF = rows[i].querySelector("[data-f]"), elBr = rows[i].querySelector("[data-br]"), elC = rows[i].querySelector("[data-col]");
       if (!elL || !elW || !elC) continue;
-      var d2 = parseFloat(elL.value), w = parseFloat(elW.value);
+      var d2 = parseFloat(elL.value), w = parseFloat(elW.value), f = parseFloat(elF ? elF.value : NaN), br = parseFloat(elBr ? elBr.value : NaN);
       out.push({
         d2: (isFinite(d2) && d2 > 0) ? d2 : DEFAULT_VEHICLE.trailer.d2,
         w: (isFinite(w) && w > 0) ? w : DEFAULT_VEHICLE.trailer.w,
+        f: (isFinite(f) && f >= 0) ? f : DEFAULT_VEHICLE.trailer.f,
+        br: (isFinite(br) && br >= 0) ? br : DEFAULT_VEHICLE.trailer.br,
         color: elC.value || DEFAULT_VEHICLE.trailer.color
       });
     }
@@ -2873,11 +2938,19 @@
         + '<div class="vm-trail-grid">'
         + '<div class="vm-trail-row"><span class="vm-lbl">长度</span>'
         + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="vtLen_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
-        + '<div class="vm-box"><input type="number" id="vtLen_' + i + '" data-len="1" step="0.1" min="4" max="22" value="' + t.d2 + '"><span class="vm-u">m</span></div>'
+        + '<div class="vm-box"><input type="number" id="vtLen_' + i + '" data-len="1" step="0.1" value="' + t.d2 + '"><span class="vm-u">m</span></div>'
         + '<button type="button" class="vm-step" data-target="vtLen_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
+        + '<div class="vm-trail-row"><span class="vm-lbl">前悬</span>'
+        + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="vtF_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
+        + '<div class="vm-box"><input type="number" id="vtF_' + i + '" data-f="1" step="0.1" value="' + (t.f != null ? t.f : DEFAULT_VEHICLE.trailer.f) + '"><span class="vm-u">m</span></div>'
+        + '<button type="button" class="vm-step" data-target="vtF_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
+        + '<div class="vm-trail-row"><span class="vm-lbl">后悬</span>'
+        + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="vtBR_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
+        + '<div class="vm-box"><input type="number" id="vtBR_' + i + '" data-br="1" step="0.1" value="' + (t.br != null ? t.br : DEFAULT_VEHICLE.trailer.br) + '"><span class="vm-u">m</span></div>'
+        + '<button type="button" class="vm-step" data-target="vtBR_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
         + '<div class="vm-trail-row"><span class="vm-lbl">宽度</span>'
         + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="vtWid_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
-        + '<div class="vm-box"><input type="number" id="vtWid_' + i + '" data-wid="1" step="0.1" min="1.5" max="3.5" value="' + t.w + '"><span class="vm-u">m</span></div>'
+        + '<div class="vm-box"><input type="number" id="vtWid_' + i + '" data-wid="1" step="0.1" value="' + t.w + '"><span class="vm-u">m</span></div>'
         + '<button type="button" class="vm-step" data-target="vtWid_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
         + '<div class="vm-trail-row"><span class="vm-lbl">颜色</span>'
         + '<input type="color" class="vm-color vm-color-sm" id="vtColor_' + i + '" data-col="1" value="' + t.color + '" title="第 ' + (i + 1) + ' 节颜色" /></div>'
@@ -2888,7 +2961,7 @@
     drawPreviewRig();
   }
   function fillVehicleInputs() {
-    vehLf.value = TR.Lf; vehWCab.value = TR.w; vehL.value = TR.L; vehD1.value = TR.d1;
+    vehLf.value = TR.Lf; vehWCab.value = TR.w; vehL.value = TR.L; vehD1.value = TR.d1; vehBack.value = TR.back;
     vehCabColor.value = TR.color || DEFAULT_VEHICLE.cab.color;
     vehTrailers.value = N_TRAILERS;
     rebuildTrailerFields();
@@ -2912,19 +2985,22 @@
   }
   function saveVehicleConfig() {
     var Lf = parseFloat(vehLf.value), wCab = parseFloat(vehWCab.value), L = parseFloat(vehL.value),
-        d1 = parseFloat(vehD1.value), nT = parseInt(vehTrailers.value, 10);
+        d1 = parseFloat(vehD1.value), back = parseFloat(vehBack.value), nT = parseInt(vehTrailers.value, 10);
     if (!(isFinite(Lf)&&Lf>0 && isFinite(wCab)&&wCab>0 && isFinite(L)&&L>0 && isFinite(d1))) {
       vehMsg.textContent = "请输入有效数字（长度/宽度需大于 0）"; return;
     }
+    if (!(isFinite(back) && back >= 0)) { vehMsg.textContent = "车头后悬需 ≥ 0"; return; }
     if (!(nT >= 0 && nT <= 5)) { vehMsg.textContent = "挂车节数需为 0~5 的整数"; return; }
     if (!(Lf > L)) { vehMsg.textContent = "车头长度需大于轴距（前轮才能在车厢内，前悬 = Lf - L）"; return; }
     var tArr = collectTrailerInputs();
     for (var i = 0; i < tArr.length; i++) {
       if (!(tArr[i].d2 > 0 && tArr[i].w > 0)) { vehMsg.textContent = "挂车长度/宽度需大于 0"; return; }
+      if (!(tArr[i].f >= 0)) { vehMsg.textContent = "挂车前悬需 ≥ 0"; return; }
+      if (!(tArr[i].br >= 0)) { vehMsg.textContent = "挂车后悬需 ≥ 0"; return; }
     }
-    var cab = { L: L, d1: d1, Lf: Lf, w: wCab, color: vehCabColor.value };
+    var cab = { L: L, d1: d1, Lf: Lf, w: wCab, back: back, color: vehCabColor.value };
     var payload = { cab: cab, trailers: tArr };
-    TR.Lf = Lf; TR.w = wCab; TR.L = L; TR.d1 = d1; TR.color = cab.color;
+    TR.Lf = Lf; TR.w = wCab; TR.L = L; TR.d1 = d1; TR.back = back; TR.color = cab.color;
     TRAILERS = buildTrailers(tArr, null); syncTLSync();
     try { localStorage.setItem(VEHICLE_KEY, JSON.stringify(payload)); } catch (e) {}
     try { userVehicle = JSON.parse(localStorage.getItem(VEHICLE_KEY)); } catch (e) { userVehicle = null; }
@@ -2941,22 +3017,22 @@
   }
   // 模型预览：临时把输入值写入 TR/TRAILERS，复用 rigGeom 计算轮廓，画进预览画布后还原
   function drawPreviewRig() {
-    var sv = { Lf: TR.Lf, w: TR.w, L: TR.L, d1: TR.d1, color: TR.color || DEFAULT_VEHICLE.cab.color, trailers: TRAILERS.slice() };
+    var sv = { Lf: TR.Lf, w: TR.w, L: TR.L, d1: TR.d1, back: TR.back, color: TR.color || DEFAULT_VEHICLE.cab.color, trailers: TRAILERS.slice() };
     var Lf = parseFloat(vehLf.value), wCab = parseFloat(vehWCab.value), L = parseFloat(vehL.value),
-        d1 = parseFloat(vehD1.value), nT = parseInt(vehTrailers.value, 10);
+        d1 = parseFloat(vehD1.value), back = parseFloat(vehBack.value), nT = parseInt(vehTrailers.value, 10);
     if (!(Lf > 0)) Lf = sv.Lf; if (!(wCab > 0)) wCab = sv.w; if (!(L > 0)) L = sv.L;
-    if (!isFinite(d1)) d1 = sv.d1; if (!(nT >= 0 && nT <= 5)) nT = sv.trailers.length;
+    if (!isFinite(d1)) d1 = sv.d1; if (!isFinite(back)) back = sv.back; if (!(nT >= 0 && nT <= 5)) nT = sv.trailers.length;
     var cur = collectTrailerInputs();
     var tmp = [];
     for (var ti = 0; ti < nT; ti++) {
       var t = cur[ti] || sv.trailers[ti] || DEFAULT_VEHICLE.trailer;
-      tmp.push({ d2: t.d2, w: t.w, color: t.color });
+      tmp.push({ d2: t.d2, w: t.w, f: t.f, br: t.br, color: t.color });
     }
-    TR.Lf = Lf; TR.w = wCab; TR.L = L; TR.d1 = d1; TR.color = vehCabColor.value;
+    TR.Lf = Lf; TR.w = wCab; TR.L = L; TR.d1 = d1; TR.back = back; TR.color = vehCabColor.value;
     TRAILERS = tmp; syncTLSync();
     var th = []; for (var ti2 = 0; ti2 <= nT; ti2++) th.push(Math.PI / 2); // 纵向绘制：车头朝上，挂车依次向下延伸
     var units = rigGeom({ x: 0, y: 0, th: th });
-    TR.Lf = sv.Lf; TR.w = sv.w; TR.L = sv.L; TR.d1 = sv.d1; TR.color = sv.color;
+    TR.Lf = sv.Lf; TR.w = sv.w; TR.L = sv.L; TR.d1 = sv.d1; TR.back = sv.back; TR.color = sv.color;
     TRAILERS = sv.trailers; syncTLSync();
     var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
     for (var k = 0; k < units.length; k++) {
@@ -2983,23 +3059,7 @@
     var oy = pad + maxy * scale; // y 翻转：让 maxy（车头）贴画布顶，挂车向下延伸占满
     function P(p) { return { x: ox + p.x * scale, y: oy - p.y * scale }; } // y 翻转：车头在上、挂车在下
     pctx.clearRect(0, 0, W, H);
-    for (var u = units.length - 1; u >= 0; u--) {
-      var un = units[u];
-      var ucs;
-      if (un.type === "trailer") { // 挂车：留铰链间隙（与 drawTruck 一致）
-        var vL3 = un.L - TRAILER_GAP;
-        ucs = corners(un.cx - (TRAILER_GAP / 2) * Math.cos(un.ang), un.cy - (TRAILER_GAP / 2) * Math.sin(un.ang), un.ang, vL3, un.W).map(P);
-      } else {
-        ucs = corners(un.cx, un.cy, un.ang, un.L, un.W).map(P);
-      }
-      pctx.beginPath();
-      for (var i2 = 0; i2 < 4; i2++) { if (i2 === 0) pctx.moveTo(ucs[i2].x, ucs[i2].y); else pctx.lineTo(ucs[i2].x, ucs[i2].y); }
-      pctx.closePath();
-      pctx.fillStyle = un.color;
-      pctx.fill();
-      pctx.lineWidth = 2; pctx.strokeStyle = un.stroke; pctx.stroke();
-    }
-    // 车轮：与游戏 drawWheel 一致——旋转黑色矩形 #15191e，无边框
+    // 绘制顺序：先车头(0)再挂车(1..N)——后车图层在前车上方
     function drawAx(ax, ay, ang, W) {
       var halfW = W / 2 - 0.05;
       var px = -Math.sin(ang), py = Math.cos(ang);
@@ -3014,25 +3074,52 @@
       pctx.closePath();
       pctx.fillStyle = "#15191e"; pctx.fill();
     }
-    if (units.length > 0) {
-      // 车头车轮（与游戏 drawTruck 一致）：前桥 = 后轴 + (Lf - 1.3) × cos（输入值 Lf 生效）、后桥 = 后轴 + 0.7
-      var cth = units[0].ang;
-      drawAx(0 + (Lf - 1.3) * Math.cos(cth), 0 + (Lf - 1.3) * Math.sin(cth), cth, units[0].W);
-      drawAx(0 + 0.7 * Math.cos(cth), 0 + 0.7 * Math.sin(cth), cth, units[0].W);
-      for (var ui2 = 1; ui2 < units.length; ui2++) {
-        var uu2 = units[ui2];
-        drawAx(uu2.tail.x + 0.8 * Math.cos(uu2.ang), uu2.tail.y + 0.8 * Math.sin(uu2.ang), uu2.ang, uu2.W);
-        drawAx(uu2.tail.x + 2.1 * Math.cos(uu2.ang), uu2.tail.y + 2.1 * Math.sin(uu2.ang), uu2.ang, uu2.W);
+    for (var u = 0; u < units.length; u++) {
+      var un = units[u];
+      var ucs = corners(un.cx, un.cy, un.ang, un.L, un.W).map(P);
+      pctx.beginPath();
+      for (var i2 = 0; i2 < 4; i2++) { if (i2 === 0) pctx.moveTo(ucs[i2].x, ucs[i2].y); else pctx.lineTo(ucs[i2].x, ucs[i2].y); }
+      pctx.closePath();
+      pctx.fillStyle = un.color;
+      pctx.fill();
+      pctx.lineWidth = 2; pctx.strokeStyle = un.stroke; pctx.stroke();
+      if (un.type === "cab") { // 驾驶舱色块（前段）+ 前挡风，与主画布 drawCab 一致
+        var cabLen = Math.min(2.0, un.L - 0.4);
+        var fcX = un.cx + (un.L / 2) * Math.cos(un.ang), fcY = un.cy + (un.L / 2) * Math.sin(un.ang);
+        var ccX = fcX - (cabLen / 2) * Math.cos(un.ang), ccY = fcY - (cabLen / 2) * Math.sin(un.ang);
+        var ccs2 = corners(ccX, ccY, un.ang, cabLen, un.W * 0.96).map(P);
+        pctx.beginPath();
+        for (var j2 = 0; j2 < 4; j2++) { if (j2 === 0) pctx.moveTo(ccs2[j2].x, ccs2[j2].y); else pctx.lineTo(ccs2[j2].x, ccs2[j2].y); }
+        pctx.closePath();
+        pctx.fillStyle = darken(un.color); pctx.fill();
+        var winCX = fcX - 0.25 * Math.cos(un.ang), winCY = fcY - 0.25 * Math.sin(un.ang);
+        var winCS = corners(winCX, winCY, un.ang, 0.4, un.W * 0.9).map(P);
+        pctx.beginPath();
+        for (var j2 = 0; j2 < 4; j2++) { if (j2 === 0) pctx.moveTo(winCS[j2].x, winCS[j2].y); else pctx.lineTo(winCS[j2].x, winCS[j2].y); }
+        pctx.closePath();
+        pctx.fillStyle = "#bfe3ff"; pctx.fill();
+      }
+      if (un.type === "trailer") { // 鹅颈色块（铰接点 -> 车厢前端 f）
+        var nA = P(un.front), nB = P({ x: un.front.x + un.f * Math.cos(un.ang), y: un.front.y + un.f * Math.sin(un.ang) });
+        pctx.strokeStyle = darken(un.color); pctx.lineWidth = Math.max(6, un.W * scale * 0.5);
+        pctx.beginPath(); pctx.moveTo(nA.x, nA.y); pctx.lineTo(nB.x, nB.y); pctx.stroke();
       }
     }
-    // 铰链：连接杆（车头内）到车头后端，圆点画在车头后端（可见）
+    // 车轮（真实后轴位置）
+    if (units.length > 0) {
+      var cth = units[0].ang;
+      drawAx(0 + L * Math.cos(cth), 0 + L * Math.sin(cth), cth, units[0].W); // 车头前桥（轴距 L 生效）
+      drawAx(0 + 0.65 * Math.cos(cth), 0 + 0.65 * Math.sin(cth), cth, units[0].W); // 车头后桥1（双后轴关于后轴对称）
+      drawAx(0 - 0.65 * Math.cos(cth), 0 - 0.65 * Math.sin(cth), cth, units[0].W); // 车头后桥2
+      for (var ui2 = 1; ui2 < units.length; ui2++) {
+        var uu2 = units[ui2];
+        drawAx(uu2.tail.x + 0.65 * Math.cos(uu2.ang), uu2.tail.y + 0.65 * Math.sin(uu2.ang), uu2.ang, uu2.W); // 挂车后桥1
+        drawAx(uu2.tail.x - 0.65 * Math.cos(uu2.ang), uu2.tail.y - 0.65 * Math.sin(uu2.ang), uu2.ang, uu2.W); // 挂车后桥2
+      }
+    }
+    // 铰链圆点：车头第五轮（后轴中心）+ 每节挂车铰接点
     var hs = P(units[0].front);
-    var cT = P(units[0].tail);
-    pctx.strokeStyle = "#4a5560"; pctx.lineWidth = 3;
-    pctx.beginPath(); pctx.moveTo(hs.x, hs.y); pctx.lineTo(cT.x, cT.y); pctx.stroke();
-    // 铰链圆点画在车头前部（第五轮/挂车连接点，靠前）
     pctx.fillStyle = "#222"; pctx.beginPath(); pctx.arc(hs.x, hs.y, 4, 0, 7); pctx.fill();
-    // 铰链圆点：每节挂车前端连接点
     for (var hi2 = 1; hi2 < units.length; hi2++) {
       var hh2 = P(units[hi2].front);
       pctx.fillStyle = "#222"; pctx.beginPath(); pctx.arc(hh2.x, hh2.y, 4, 0, 7); pctx.fill();
@@ -3043,7 +3130,7 @@
   document.getElementById("gVehSave").addEventListener("click", saveVehicleConfig);
   document.getElementById("gVehReset").addEventListener("click", resetVehicleConfig);
   vehicleModal.addEventListener("click", function (e) { if (e.target === vehicleModal) closeVehicleModal(); });
-  [vehLf, vehWCab, vehL, vehD1, vehCabColor].forEach(function (el) {
+  [vehLf, vehWCab, vehL, vehD1, vehBack, vehCabColor].forEach(function (el) {
     el.addEventListener("input", function () { drawPreviewRig(); });
   });
   vehTrailers.addEventListener("input", rebuildTrailerFields);
@@ -3121,6 +3208,12 @@
   document.getElementById("gStartBtn").addEventListener("click", function(){ exitDelMode(); exitExportMode(); startGame(); });
   document.getElementById("gHomeBtn").addEventListener("click", function(){
     document.getElementById("gWinPanel").style.display = "none";
+    if (gCameFromEditor) {
+      // 从编辑器「测试」进入：返回编辑器而非主页
+      gCameFromEditor = false;
+      if (window.semiSwitch) window.semiSwitch("editor");
+      return;
+    }
     document.getElementById("gStartPanel").style.display = "block";
     document.getElementById("gOverlay").classList.remove("hidden");
   });
@@ -3169,11 +3262,26 @@
       selectLevel(LEVELS.length - 1);
     } catch (e) {}
   }
+  // 是否从编辑器「测试」进入游戏：决定游戏中「返回」回到编辑器而非主页
+  var gCameFromEditor = false;
   window.gameBridge = {
     onActivate: function(opt){
-      if (opt && opt.reloadCustom) { gReloadCustom(); if (opt.play) startGame(); }
-      else if (opt && opt.cancel) {
+      gCameFromEditor = !!(opt && opt.fromEditor);
+      if (opt && opt.fromEditor) {
+        // 编辑器「测试」进入：直接开玩
+        if (opt.reloadCustom) gReloadCustom();
+        if (opt.play) startGame();
+      } else if (opt && opt.reloadCustom) {
+        // 编辑器「保存并返回」：回到游戏主页（停游戏、显示主页面板）
+        running = false;
+        if (gReloadCustom) gReloadCustom();
+        document.getElementById("gWinPanel").style.display = "none";
+        document.getElementById("gStartPanel").style.display = "block";
+        document.getElementById("gOverlay").classList.remove("hidden");
+      } else if (opt && opt.cancel) {
         // 取消：不保存、不重载，直接回到游戏主页
+        gCameFromEditor = false;
+        running = false;
         document.getElementById("gWinPanel").style.display = "none";
         document.getElementById("gStartPanel").style.display = "block";
         document.getElementById("gOverlay").classList.remove("hidden");
@@ -3219,12 +3327,12 @@
   "use strict";
 
   // ---------- 车辆尺寸（与游戏 index.html 一致）----------
-  var TR = { L: 4.0, d1: 0.7, Lf: 6.0, w: 2.4, color: "#e23b3b" };   // 轴距 / 第五轮偏置 / 车头长(后轴→前端) / 车头宽 / 车头颜色
-  var TL = { d2: 12.0, w: 2.5, color: "#dfe4ea" };                  // 挂车长(牵引销→后轴) / 挂车宽 / 挂车颜色
+  var TR = { L: 4.1, d1: 0.0, Lf: 6.0, w: 2.5, back: 1.5, color: "#e23b3b" };   // 轴距 / 第五轮偏置 / 车头长(后轴→前端) / 车头宽 / 后悬 / 车头颜色
+  var TL = { d2: 12.8, w: 2.5, f: 1.5, br: 1.2, color: "#dfe4ea" };                  // 挂车长(牵引销→后轴) / 挂车宽 / 前悬 / 后悬 / 挂车颜色
   var N_TRAILERS = 1;
   var DEFAULT_VEHICLE = {
-    cab:     { L: 4.0, d1: 0.7, Lf: 6.0, w: 2.4, color: "#e23b3b" },
-    trailer: { d2: 12.0, w: 2.5, color: "#dfe4ea" },
+    cab:     { L: 4.1, d1: 0.0, Lf: 6.0, w: 2.5, back: 1.5, color: "#e23b3b" },
+    trailer: { d2: 12.8, w: 2.5, f: 1.5, br: 1.2, color: "#dfe4ea" },
     trailers: 1
   };
   // 每节挂车独立参数数组 [{d2,w,color}, ...]；TL/N_TRAILERS 为兼容层（TL=第1节，N_TRAILERS=节数）
@@ -3242,6 +3350,8 @@
     return {
       d2: (t && isFinite(t.d2) && t.d2 > 0) ? t.d2 : fb.d2,
       w:  (t && isFinite(t.w) && t.w > 0) ? t.w : fb.w,
+      f:  (t && isFinite(t.f)) ? t.f : fb.f,
+      br: (t && isFinite(t.br)) ? t.br : fb.br,
       color: (t && t.color) ? t.color : fb.color
     };
   }
@@ -3254,7 +3364,7 @@
       for (var i = 0; i < n; i++) out.push(normTrailer(listOrNum[i], fb));
     } else {
       var n2 = Math.max(0, Math.min(5, Math.round(listOrNum == null ? 1 : listOrNum)));
-      for (var j = 0; j < n2; j++) out.push({ d2: fb.d2, w: fb.w, color: fb.color });
+      for (var j = 0; j < n2; j++) out.push({ d2: fb.d2, w: fb.w, f: fb.f, br: fb.br, color: fb.color });
     }
     return out;
   }
@@ -3725,7 +3835,7 @@
   // 生效的车辆参数：本关(state.vehicle) 覆盖 全局(ct_vehicle) 覆盖 默认
   // 返回 {TR, N, trailers}：trailers 为逐节数组 [{d2,w,color}, ...]（TR.TL 兼容层仅取第 1 节）
   function effectiveVehicle() {
-    var TRx = { L: TR.L, d1: TR.d1, Lf: TR.Lf, w: TR.w, color: TR.color || DEFAULT_VEHICLE.cab.color };
+    var TRx = { L: TR.L, d1: TR.d1, Lf: TR.Lf, w: TR.w, back: TR.back, color: TR.color || DEFAULT_VEHICLE.cab.color };
     var N = N_TRAILERS;
     var tArr = TRAILERS.length ? TRAILERS.slice() : buildTrailers(N_TRAILERS, TL);
     if (state.vehicle) {
@@ -3742,44 +3852,70 @@
   }
   // 挂车铰链间隙（绘制用）：车厢从铰点缩进 0.3m 露出铰链连接装置；物理/碰撞仍按全长
   var TRAILER_GAP = 0.3;
+  // 在编辑器画布中绘制车头驾驶舱细节，与游戏 drawCab 一致
+  function drawCabAt(cab) {
+    var th = cab.ang, sc = view.scale;
+    var cabLen = Math.min(2.0, cab.L - 0.4);
+    var frontX = cab.cx + (cab.L / 2) * Math.cos(th), frontY = cab.cy + (cab.L / 2) * Math.sin(th);
+    var cX = frontX - (cabLen / 2) * Math.cos(th), cY = frontY - (cabLen / 2) * Math.sin(th);
+    polyFillStroke(rectCorners(cX, cY, th, cabLen, cab.W * 0.96), darken(cab.color), darken(cab.color), 1.4);
+    var winCX = frontX - 0.25 * Math.cos(th), winCY = frontY - 0.25 * Math.sin(th);
+    polyFillStroke(rectCorners(winCX, winCY, th, 0.4, cab.W * 0.9), "#bfe3ff", "#bfe3ff", 1.4);
+  }
+
   function drawStartTruck(st) {
     var sc = view.scale;
     var v = effectiveVehicle();
     var th = st.th1;
     var cx = Math.cos(th), cy = Math.sin(th);
-    var fx = st.x + v.TR.Lf * cx, fy = st.y + v.TR.Lf * cy;     // 车头前端
     var Hx = st.x - v.TR.d1 * cx, Hy = st.y - v.TR.d1 * cy;      // 第五轮（后轴向后 d1）
-    var prevX = Hx, prevY = Hy;
-    for (var i = 1; i <= v.N; i++) {
-      var t_i = v.trailers[i - 1] || DEFAULT_VEHICLE.trailer;
-      var L_i = t_i.d2, W_i = t_i.w, col_i = t_i.color || DEFAULT_VEHICLE.trailer.color;
-      // 挂车车厢绘制留铰链间隙：长度 -TRAILER_GAP、中心向车头退 TRAILER_GAP/2；物理/碰撞仍按全长
-      var vL4 = L_i - TRAILER_GAP;
-      var ccx = prevX - ((L_i + TRAILER_GAP) / 2) * cx, ccy = prevY - ((L_i + TRAILER_GAP) / 2) * cy;
-      var rx = prevX - L_i * cx, ry = prevY - L_i * cy;
-      polyFillStroke(rectCorners(ccx, ccy, th, vL4, W_i), col_i, darken(col_i), 1.4);
-      var halfW2 = W_i / 2 - 0.05;
-      drawAxleAt(rx + 0.8 * cx, ry + 0.8 * cy, th, halfW2, 0.9, 0.45);
-      drawAxleAt(rx + 2.1 * cx, ry + 2.1 * cy, th, halfW2, 0.9, 0.45);
-      // 铰链圆点：每节车厢前端连接点
-      var hS2 = toScreen(prevX, prevY);
-      ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS2.x, hS2.y, Math.max(3, 0.14 * sc), 0, 7); ctx.fill();
-      prevX = rx; prevY = ry;
-    }
-    // 车头（自定义颜色）
+    // 先画车头（底层），再画挂车（上层），与游戏 drawTruck 遮挡关系一致：后车覆盖前车
     var cabCol = v.TR.color || DEFAULT_VEHICLE.cab.color;
-    polyFillStroke(rectCorners((st.x + fx) / 2, (st.y + fy) / 2, th, v.TR.Lf, v.TR.w), cabCol, darken(cabCol), 1.4);
+    var cabBack = (v.TR.back != null ? v.TR.back : 0.6);
+    var cabL = v.TR.Lf + cabBack;
+    var ccxc = st.x + (v.TR.Lf / 2 - cabBack / 2) * cx, ccyc = st.y + (v.TR.Lf / 2 - cabBack / 2) * cy;
+    polyFillStroke(rectCorners(ccxc, ccyc, th, cabL, v.TR.w), cabCol, darken(cabCol), 1.4);
+    drawCabAt({ cx: ccxc, cy: ccyc, ang: th, L: cabL, W: v.TR.w, color: cabCol });
     var halfW1 = v.TR.w / 2 - 0.05;
-    // 后桥(不转向)：后轴前方 0.7m（车厢后端内侧，与游戏一致）
-    drawAxleAt(st.x + 0.7 * cx, st.y + 0.7 * cy, th, halfW1, 0.9, 0.45);
-    // 前桥(转向)：位置 = 后轴 + (Lf - 1.3) × cos（与游戏一致，前悬固定 1.3m）
-    drawAxleAt(st.x + (v.TR.Lf - 1.3) * cx, st.y + (v.TR.Lf - 1.3) * cy, th, halfW1, 0.9, 0.45);
+    // 后桥(不转向)：车头双后桥关于后轴中心对称（轴间距 1.3m）
+    drawAxleAt(st.x + 0.65 * cx, st.y + 0.65 * cy, th, halfW1, 0.9, 0.45);
+    drawAxleAt(st.x - 0.65 * cx, st.y - 0.65 * cy, th, halfW1, 0.9, 0.45);
+    // 前桥(转向)：位置 = 后轴 + 轴距 L × cos（轴距生效）
+    drawAxleAt(st.x + v.TR.L * cx, st.y + v.TR.L * cy, th, halfW1, 0.9, 0.45);
     // 第五轮连接杆（第五轮→车厢后端），铰链圆点画在第五轮（后轴后方 d1）
     var hS = toScreen(Hx, Hy);
     var cT = toScreen(st.x, st.y);
     ctx.strokeStyle = "#4a5560"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(hS.x, hS.y); ctx.lineTo(cT.x, cT.y); ctx.stroke();
     ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS.x, hS.y, Math.max(3, 0.14 * sc), 0, 7); ctx.fill();
+    // 挂车
+    var prevX = Hx, prevY = Hy;
+    for (var i = 1; i <= v.N; i++) {
+      var t_i = v.trailers[i - 1] || DEFAULT_VEHICLE.trailer;
+      var L_i = t_i.d2, W_i = t_i.w, col_i = t_i.color || DEFAULT_VEHICLE.trailer.color;
+      var f_i = t_i.f != null ? t_i.f : DEFAULT_VEHICLE.trailer.f;
+      var br_i = t_i.br != null ? t_i.br : DEFAULT_VEHICLE.trailer.br;
+      var rx = prevX - L_i * cx, ry = prevY - L_i * cy;
+      var bodyFrontX = prevX + f_i * cx, bodyFrontY = prevY + f_i * cy;
+      var bodyRearX = rx - br_i * cx, bodyRearY = ry - br_i * cy;
+      var bodyCX = (bodyFrontX + bodyRearX) / 2, bodyCY = (bodyFrontY + bodyRearY) / 2;
+      var bodyL = L_i + f_i + br_i;
+      // 挂车车厢（含前悬、后悬，覆盖双后轮）
+      polyFillStroke(rectCorners(bodyCX, bodyCY, th, bodyL, W_i), col_i, darken(col_i), 1.4);
+      // 鹅颈：铰接点 -> 车厢前端
+      var neckA = toScreen(prevX, prevY);
+      var neckB = toScreen(bodyFrontX, bodyFrontY);
+      ctx.strokeStyle = darken(col_i); ctx.lineWidth = Math.max(6, W_i * sc * 0.5);
+      ctx.beginPath(); ctx.moveTo(neckA.x, neckA.y); ctx.lineTo(neckB.x, neckB.y); ctx.stroke();
+      var halfW2 = W_i / 2 - 0.05;
+      // 挂车双后桥关于后轴中心对称（轴间距 1.3m）
+      drawAxleAt(rx + 0.65 * cx, ry + 0.65 * cy, th, halfW2, 0.9, 0.45);
+      drawAxleAt(rx - 0.65 * cx, ry - 0.65 * cy, th, halfW2, 0.9, 0.45);
+      // 铰链圆点：每节车厢前端连接点
+      var hS2 = toScreen(prevX, prevY);
+      ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(hS2.x, hS2.y, Math.max(3, 0.14 * sc), 0, 7); ctx.fill();
+      prevX = rx; prevY = ry;
+    }
     var s0 = toScreen(st.x, st.y);
     ctx.strokeStyle = "rgba(47,109,240,0.9)"; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(s0.x, s0.y, Math.max(4, 0.18 * sc), 0, 7); ctx.stroke();
@@ -4722,8 +4858,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -4783,8 +4919,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -4897,8 +5033,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -5037,8 +5173,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -5125,8 +5261,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -5213,8 +5349,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -5301,8 +5437,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -5467,8 +5603,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -5581,8 +5717,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     },
@@ -5695,8 +5831,8 @@
       "viewport": null,
       "follow": 1,
       "vehicle": {
-        "cab": { "L": 4.0, "d1": 0.7, "Lf": 6.0, "w": 2.4 },
-        "trailer": { "d2": 12.0, "w": 2.5 },
+        "cab": { "L": 4.0, "d1": 0.0, "Lf": 6.0, "w": 2.4 },
+        "trailer": { "d2": 12.0, "w": 2.5, "f": 1.8, "br": 1.0 },
         "trailers": 1
       }
     }
@@ -5758,13 +5894,13 @@
     if (!lvl) return;
     try { localStorage.setItem("ct_custom_level", JSON.stringify(lvl)); } catch (e) {}
     // 单文件整合版：直接切回游戏视图并重载自定义关卡（play: 直接进入该关开玩）
-    if (window.semiSwitch) { window.semiSwitch("game", { reloadCustom: true, play: true }); setMsg("已保存并切回游戏"); return; }
+    if (window.semiSwitch) { window.semiSwitch("game", { reloadCustom: true, play: true, fromEditor: true }); setMsg("已保存并切回游戏"); return; }
     // iframe 整合版：通知父窗口切到游戏视图（父窗口会重载游戏读取关卡）；独立打开时新开窗口
     if (window.self !== window.top) {
       try { parent.postMessage({ type: "semi-game-switch" }, "*"); } catch (e) {}
       setMsg("已写入本地存储，正在切换到游戏…");
     } else {
-      window.open("半挂车倒车模拟_v2.0.html", "_blank");
+      window.open("半挂车倒车模拟_v2.1.html", "_blank");
       setMsg("已写入本地存储并打开游戏");
     }
   }
@@ -5786,6 +5922,7 @@
   var vehModal = document.getElementById("vehModal");
   var eVehLf = document.getElementById("eVehLf"), eVehWCab = document.getElementById("eVehWCab"),
       eVehL = document.getElementById("eVehL"), eVehD1 = document.getElementById("eVehD1"),
+      eVehBack = document.getElementById("eVehBack"),
       eVehCabColor = document.getElementById("eVehCabColor"),
       eVehTrailerFields = document.getElementById("eVehTrailerFields"),
       eVehTrailers = document.getElementById("eVehTrailers"), eVehMsg = document.getElementById("eVehMsg");
@@ -5801,22 +5938,25 @@
   function drawEditorPreviewRig() {
     var v = effectiveVehicle();
     var Lf = parseFloat(eVehLf.value), wCab = parseFloat(eVehWCab.value), L = parseFloat(eVehL.value),
-        d1 = parseFloat(eVehD1.value), nT = parseInt(eVehTrailers.value, 10);
+        d1 = parseFloat(eVehD1.value), back = parseFloat(eVehBack.value), nT = parseInt(eVehTrailers.value, 10);
     if (!(Lf > 0)) Lf = v.TR.Lf; if (!(wCab > 0)) wCab = v.TR.w; if (!(L > 0)) L = v.TR.L;
-    if (!isFinite(d1)) d1 = v.TR.d1; if (!(nT >= 0 && nT <= 5)) nT = v.N;
+    if (!isFinite(d1)) d1 = v.TR.d1; if (!isFinite(back)) back = v.TR.back; if (!(nT >= 0 && nT <= 5)) nT = v.N;
     var cur = collectEVehTrailerInputs();
     var cabCol = eVehCabColor.value || v.TR.color || DEFAULT_VEHICLE.cab.color;
     var units = [];
-    var pfY = -d1;  // 第五轮（首节前铰点）：后轴向后偏置 d1；纵向绘制车头朝上，负 y = 拖挂侧
-    var cabL = Lf;  // 车头长：后轴 → 前端（前悬 = Lf - L）
-    units.push({ cx: 0, cy: Lf / 2, ang: Math.PI / 2, L: cabL, W: wCab, type: "cab", front: { x: 0, y: pfY }, tail: { x: 0, y: 0 }, color: cabCol });
+    var pfY = -d1;  // 第五轮（首节前铰点）：默认在后轴中心；d1 向后为正
+    var cabBack = (back != null && isFinite(back) && back >= 0) ? back : (v.TR.back != null ? v.TR.back : 0.6);
+    var cabL = Lf + cabBack;  // 车头长：后轴-back → 前端（前悬 = Lf - L，后悬 = back）
+    units.push({ cx: 0, cy: (Lf - cabBack) / 2, ang: Math.PI / 2, L: cabL, W: wCab, type: "cab", front: { x: 0, y: pfY }, tail: { x: 0, y: -cabBack }, color: cabCol });
     for (var i = 1; i <= nT; i++) {
       var t_i = cur[i - 1] || v.trailers[i - 1] || DEFAULT_VEHICLE.trailer;
-      var d2i = t_i.d2, wTi = t_i.w, colTi = t_i.color || DEFAULT_VEHICLE.trailer.color;
-      // 挂车车厢绘制留铰链间隙：长度 -TRAILER_GAP、中心向车头退 TRAILER_GAP/2；物理/碰撞仍按全长
-      var ccy = pfY - ((d2i + TRAILER_GAP) / 2), ry = pfY - d2i;
-      units.push({ cx: 0, cy: ccy, ang: Math.PI / 2, L: d2i - TRAILER_GAP, W: wTi, type: "trailer", front: { x: 0, y: pfY }, tail: { x: 0, y: pfY - d2i }, color: colTi });
-      pfY = ry;
+      var d2i = t_i.d2, wTi = t_i.w, fi = (t_i.f != null ? t_i.f : DEFAULT_VEHICLE.trailer.f),
+          bri = (t_i.br != null ? t_i.br : DEFAULT_VEHICLE.trailer.br), colTi = t_i.color || DEFAULT_VEHICLE.trailer.color;
+      // 挂车车厢：前端在铰接点前方 f_i（搭在前车），后端在 tail 后方 br_i（覆盖双后轮），全长 d2i + fi + bri
+      var bodyFrontY = pfY + fi, tailY = pfY - d2i, bodyRearY = tailY - bri;
+      var ccy = (bodyFrontY + bodyRearY) / 2;
+      units.push({ cx: 0, cy: ccy, ang: Math.PI / 2, L: d2i + fi + bri, W: wTi, type: "trailer", front: { x: 0, y: pfY }, tail: { x: 0, y: tailY }, f: fi, br: bri, color: colTi });
+      pfY = tailY;
     }
     var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
     for (var k = 0; k < units.length; k++) {
@@ -5843,7 +5983,8 @@
     var oy = pad + maxy * scale; // y 翻转：让 maxy（车头）贴画布顶，挂车向下延伸占满
     function P(p) { return { x: ox + p.x * scale, y: oy - p.y * scale }; } // y 翻转：车头在上、挂车在下
     ePctx.clearRect(0, 0, W, H);
-    for (var u = units.length - 1; u >= 0; u--) {
+    // 绘制顺序：先车头(0)再挂车(1..N)——后车图层在前车上方
+    for (var u = 0; u < units.length; u++) {
       var un = units[u];
       var ucs = rectCorners(un.cx, un.cy, un.ang, un.L, un.W).map(P);
       ePctx.beginPath();
@@ -5852,6 +5993,30 @@
       ePctx.fillStyle = un.color || "#dfe4ea";
       ePctx.fill();
       ePctx.lineWidth = 2; ePctx.strokeStyle = darken(un.color || "#dfe4ea"); ePctx.stroke();
+      // 车头驾驶舱色块（前段）+ 前挡风，与主画布 drawCab 一致
+      if (un.type === "cab") {
+        var cabLen = Math.min(2.0, un.L - 0.4);
+        var frontYc = un.cy + (un.L / 2) * Math.sin(un.ang);
+        var cYc = frontYc - (cabLen / 2) * Math.sin(un.ang), cXc = un.cx - (cabLen / 2) * Math.cos(un.ang);
+        var ccs2 = rectCorners(cXc, cYc, un.ang, cabLen, un.W * 0.96).map(P);
+        ePctx.beginPath();
+        for (var j2 = 0; j2 < 4; j2++) { if (j2 === 0) ePctx.moveTo(ccs2[j2].x, ccs2[j2].y); else ePctx.lineTo(ccs2[j2].x, ccs2[j2].y); }
+        ePctx.closePath();
+        ePctx.fillStyle = darken(un.color); ePctx.fill();
+        var frontXc = un.cx + (un.L / 2) * Math.cos(un.ang);
+        var winCX = frontXc - 0.25 * Math.cos(un.ang), winCY = frontYc - 0.25 * Math.sin(un.ang);
+        var winCS = rectCorners(winCX, winCY, un.ang, 0.4, un.W * 0.9).map(P);
+        ePctx.beginPath();
+        for (var j2 = 0; j2 < 4; j2++) { if (j2 === 0) ePctx.moveTo(winCS[j2].x, winCS[j2].y); else ePctx.lineTo(winCS[j2].x, winCS[j2].y); }
+        ePctx.closePath();
+        ePctx.fillStyle = "#bfe3ff"; ePctx.fill();
+      }
+      // 挂车鹅颈色块（铰接点 -> 车厢前端 f）
+      if (un.type === "trailer") {
+        var nA = P(un.front), nB = P({ x: un.front.x + un.f * Math.cos(un.ang), y: un.front.y + un.f * Math.sin(un.ang) });
+        ePctx.strokeStyle = darken(un.color); ePctx.lineWidth = Math.max(6, un.W * scale * 0.5);
+        ePctx.beginPath(); ePctx.moveTo(nA.x, nA.y); ePctx.lineTo(nB.x, nB.y); ePctx.stroke();
+      }
     }
     // 车轮：与游戏 drawWheel 一致——旋转黑色矩形 #15191e，无边框
     function drawAx(ax, ay, ang, W) {
@@ -5869,17 +6034,19 @@
       ePctx.fillStyle = "#15191e"; ePctx.fill();
     }
     if (units.length > 0) {
-      // 车头车轮（与游戏 drawTruck 一致）：前桥 = 后轴 + (Lf - 1.3) × cos、后桥 = 后轴 + 0.7
+      // 车头车轮：前桥 = 后轴 + 轴距 L（轴距生效），后桥 = 双后轴关于后轴对称
       var cth = units[0].ang;
-      drawAx(0 + (Lf - 1.3) * Math.cos(cth), 0 + (Lf - 1.3) * Math.sin(cth), cth, units[0].W);
-      drawAx(0 + 0.7 * Math.cos(cth), 0 + 0.7 * Math.sin(cth), cth, units[0].W);
+      drawAx(0 + L * Math.cos(cth), 0 + L * Math.sin(cth), cth, units[0].W);
+      drawAx(0 + 0.65 * Math.cos(cth), 0 + 0.65 * Math.sin(cth), cth, units[0].W);
+      drawAx(0 - 0.65 * Math.cos(cth), 0 - 0.65 * Math.sin(cth), cth, units[0].W);
       for (var ui2 = 1; ui2 < units.length; ui2++) {
         var uu2 = units[ui2];
-        drawAx(uu2.tail.x + 0.8 * Math.cos(uu2.ang), uu2.tail.y + 0.8 * Math.sin(uu2.ang), uu2.ang, uu2.W);
-        drawAx(uu2.tail.x + 2.1 * Math.cos(uu2.ang), uu2.tail.y + 2.1 * Math.sin(uu2.ang), uu2.ang, uu2.W);
+        // 挂车双后桥关于后轴中心 tail 对称（轴间距 1.3m）
+        drawAx(uu2.tail.x + 0.65 * Math.cos(uu2.ang), uu2.tail.y + 0.65 * Math.sin(uu2.ang), uu2.ang, uu2.W);
+        drawAx(uu2.tail.x - 0.65 * Math.cos(uu2.ang), uu2.tail.y - 0.65 * Math.sin(uu2.ang), uu2.ang, uu2.W);
       }
     }
-    // 铰链：连接杆（第五轮→车厢后端），圆点画在第五轮（后轴后方 d1）
+    // 铰链：连接杆（后轴中心/第五轮 → 车尾），圆点画在铰接点
     var hs = P(units[0].front);
     var cT = P(units[0].tail);
     ePctx.strokeStyle = "#4a5560"; ePctx.lineWidth = 3;
@@ -5891,18 +6058,21 @@
       ePctx.fillStyle = "#222"; ePctx.beginPath(); ePctx.arc(hh3.x, hh3.y, 4, 0, 7); ePctx.fill();
     }
   }
-  // 从当前 DOM 读取已渲染的每节挂车字段值 [{d2,w,color}]
+  // 从当前 DOM 读取已渲染的每节挂车字段值 [{d2,w,f,color}]
   function collectEVehTrailerInputs() {
     var out = [];
     if (!eVehTrailerFields) return out;
     var rows = eVehTrailerFields.querySelectorAll(".vm-trail");
     for (var i = 0; i < rows.length; i++) {
-      var elL = rows[i].querySelector("[data-len]"), elW = rows[i].querySelector("[data-wid]"), elC = rows[i].querySelector("[data-col]");
+      var elL = rows[i].querySelector("[data-len]"), elW = rows[i].querySelector("[data-wid]"),
+          elF = rows[i].querySelector("[data-f]"), elBr = rows[i].querySelector("[data-br]"), elC = rows[i].querySelector("[data-col]");
       if (!elL || !elW || !elC) continue;
-      var d2 = parseFloat(elL.value), w = parseFloat(elW.value);
+      var d2 = parseFloat(elL.value), w = parseFloat(elW.value), f = parseFloat(elF ? elF.value : NaN), br = parseFloat(elBr ? elBr.value : NaN);
       out.push({
         d2: (isFinite(d2) && d2 > 0) ? d2 : DEFAULT_VEHICLE.trailer.d2,
         w: (isFinite(w) && w > 0) ? w : DEFAULT_VEHICLE.trailer.w,
+        f: (isFinite(f) && f >= 0) ? f : DEFAULT_VEHICLE.trailer.f,
+        br: (isFinite(br) && br >= 0) ? br : DEFAULT_VEHICLE.trailer.br,
         color: elC.value || DEFAULT_VEHICLE.trailer.color
       });
     }
@@ -5922,11 +6092,19 @@
         + '<div class="vm-trail-grid">'
         + '<div class="vm-trail-row"><span class="vm-lbl">长度</span>'
         + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="evtLen_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
-        + '<div class="vm-box"><input type="number" id="evtLen_' + i + '" data-len="1" step="0.1" min="4" max="22" value="' + t.d2 + '"><span class="vm-u">m</span></div>'
+        + '<div class="vm-box"><input type="number" id="evtLen_' + i + '" data-len="1" step="0.1" value="' + t.d2 + '"><span class="vm-u">m</span></div>'
         + '<button type="button" class="vm-step" data-target="evtLen_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
+        + '<div class="vm-trail-row"><span class="vm-lbl">前悬</span>'
+        + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="evtF_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
+        + '<div class="vm-box"><input type="number" id="evtF_' + i + '" data-f="1" step="0.1" value="' + (t.f != null ? t.f : DEFAULT_VEHICLE.trailer.f) + '"><span class="vm-u">m</span></div>'
+        + '<button type="button" class="vm-step" data-target="evtF_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
+        + '<div class="vm-trail-row"><span class="vm-lbl">后悬</span>'
+        + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="evtBR_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
+        + '<div class="vm-box"><input type="number" id="evtBR_' + i + '" data-br="1" step="0.1" value="' + (t.br != null ? t.br : DEFAULT_VEHICLE.trailer.br) + '"><span class="vm-u">m</span></div>'
+        + '<button type="button" class="vm-step" data-target="evtBR_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
         + '<div class="vm-trail-row"><span class="vm-lbl">宽度</span>'
         + '<div class="vm-input-wrap"><button type="button" class="vm-step" data-target="evtWid_' + i + '" data-dir="-1" tabindex="-1" aria-label="减少">−</button>'
-        + '<div class="vm-box"><input type="number" id="evtWid_' + i + '" data-wid="1" step="0.1" min="1.5" max="3.5" value="' + t.w + '"><span class="vm-u">m</span></div>'
+        + '<div class="vm-box"><input type="number" id="evtWid_' + i + '" data-wid="1" step="0.1" value="' + t.w + '"><span class="vm-u">m</span></div>'
         + '<button type="button" class="vm-step" data-target="evtWid_' + i + '" data-dir="1" tabindex="-1" aria-label="增加">+</button></div></div>'
         + '<div class="vm-trail-row"><span class="vm-lbl">颜色</span>'
         + '<input type="color" class="vm-color vm-color-sm" id="evtColor_' + i + '" data-col="1" value="' + t.color + '" title="第 ' + (i + 1) + ' 节颜色" /></div>'
@@ -5938,7 +6116,7 @@
   }
   function fillEVehInputs() {
     var v = effectiveVehicle();
-    eVehLf.value = v.TR.Lf; eVehWCab.value = v.TR.w; eVehL.value = v.TR.L; eVehD1.value = v.TR.d1;
+    eVehLf.value = v.TR.Lf; eVehWCab.value = v.TR.w; eVehL.value = v.TR.L; eVehD1.value = v.TR.d1; eVehBack.value = v.TR.back;
     eVehCabColor.value = v.TR.color || DEFAULT_VEHICLE.cab.color;
     eVehTrailers.value = v.N;
     rebuildEVehTrailerFields();
@@ -5953,20 +6131,24 @@
   function closeEVehModal() { vehModal.classList.add("hidden"); }
   function applyEVehToLevel() {
     var Lf = parseFloat(eVehLf.value), wCab = parseFloat(eVehWCab.value), L = parseFloat(eVehL.value),
-        d1 = parseFloat(eVehD1.value), nT = parseInt(eVehTrailers.value, 10);
+        d1 = parseFloat(eVehD1.value), back = parseFloat(eVehBack.value), nT = parseInt(eVehTrailers.value, 10);
     if (!(isFinite(Lf)&&Lf>0 && isFinite(wCab)&&wCab>0 && isFinite(L)&&L>0 && isFinite(d1))) {
       eVehMsg.textContent = "请输入有效数字（长度/宽度需大于 0）"; return;
     }
+    if (!(isFinite(back) && back >= 0)) { eVehMsg.textContent = "车头后悬需 ≥ 0"; return; }
     if (!(nT >= 0 && nT <= 5)) { eVehMsg.textContent = "挂车节数需为 0~5 的整数"; return; }
     if (!(Lf > L)) { eVehMsg.textContent = "车头长度需大于轴距（前轮才能在车厢内，前悬 = Lf - L）"; return; }
     var tArr = collectEVehTrailerInputs();
     for (var i = 0; i < tArr.length; i++) {
       if (!(tArr[i].d2 > 0 && tArr[i].w > 0)) { eVehMsg.textContent = "挂车长度/宽度需大于 0"; return; }
+      if (!(tArr[i].f >= 0)) { eVehMsg.textContent = "挂车前悬需 ≥ 0"; return; }
+      if (!(tArr[i].br >= 0)) { eVehMsg.textContent = "挂车后悬需 ≥ 0"; return; }
     }
-    state.vehicle = { cab: { L: L, d1: d1, Lf: Lf, w: wCab, color: eVehCabColor.value }, trailers: tArr };
+    state.vehicle = { cab: { L: L, d1: d1, Lf: Lf, w: wCab, back: back, color: eVehCabColor.value }, trailers: tArr };
     commit();
     refreshAll();
     eVehMsg.textContent = "已保存为本关专用车辆";
+    closeEVehModal();
   }
   function inheritEVeh() {
     state.vehicle = null;
@@ -5978,10 +6160,11 @@
   }
   document.getElementById("vehBtn").addEventListener("click", openEVehModal);
   document.getElementById("eVehClose").addEventListener("click", closeEVehModal);
+  document.getElementById("eVehCancel").addEventListener("click", closeEVehModal);
   document.getElementById("eVehApply").addEventListener("click", applyEVehToLevel);
   document.getElementById("eVehInherit").addEventListener("click", inheritEVeh);
   vehModal.addEventListener("click", function (e) { if (e.target === vehModal) closeEVehModal(); });
-  [eVehLf, eVehWCab, eVehL, eVehD1, eVehCabColor].forEach(function (el) {
+  [eVehLf, eVehWCab, eVehL, eVehD1, eVehBack, eVehCabColor].forEach(function (el) {
     el.addEventListener("input", function () { drawEditorPreviewRig(); });
   });
   eVehTrailers.addEventListener("input", function () { rebuildEVehTrailerFields(); });
