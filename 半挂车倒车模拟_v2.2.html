@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>半挂车倒车模拟 v2.1（游戏 + 编辑器）</title>
+<title>半挂车倒车模拟 v2.2（游戏 + 编辑器）</title>
 <style>
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -486,6 +486,39 @@
       <input type="file" id="gFileInput" accept=".json,application/json" style="display:none" />
     </div>
     <div id="gImportMsg" style="font-size:12px;color:#7fd1ff;text-align:center;min-height:18px;margin-top:6px;"></div>
+  </div>
+
+  <!-- 主页内导入方式选择面板（点击导入关卡后：选 JSON 文件 或 文本） -->
+  <div class="panel" id="gImportModePanel" style="display:none;">
+    <h2 style="margin-bottom:6px;">📂 导入方式</h2>
+    <p style="font-size:13px;color:#9fb6c9;margin:0 0 12px;" id="gImportModeInfo">请选择导入关卡的方式：</p>
+    <button class="start-btn" id="gImportAsFile" style="background:#2f6df0;color:#fff;">📂 从 JSON 文件导入…</button>
+    <button class="start-btn mod" id="gImportAsText" style="margin-top:8px;">📋 从文本导入</button>
+    <button class="start-btn" id="gImportModeBack" style="background:#3a4452;color:#fff;margin-top:8px;">返回</button>
+  </div>
+
+  <!-- 主页内导出方式选择面板（导出关卡确认后：选 JSON 文件 或 文本） -->
+  <div class="panel" id="gExportModePanel" style="display:none;">
+    <h2 style="margin-bottom:6px;">📤 导出方式</h2>
+    <p style="font-size:13px;color:#9fb6c9;margin:0 0 6px;" id="gExportModeInfo"></p>
+    <p style="font-size:12px;color:#7fd1ff;margin:0 0 12px;min-height:16px;" id="gExportModeSel"></p>
+    <button class="start-btn" id="gExportAsJson" style="background:#2f6df0;color:#fff;">💾 导出为 JSON 文件</button>
+    <button class="start-btn mod" id="gExportAsText" style="margin-top:8px;">📋 导出为文本</button>
+    <button class="start-btn" id="gExportModeBack" style="background:#3a4452;color:#fff;margin-top:8px;">返回</button>
+  </div>
+
+  <!-- 主页内文本导入/导出面板（非弹窗，直接在主页展开的文本框区域） -->
+  <div class="panel" id="gTextPanel" style="display:none;">
+    <h2 id="gTextPanelTitle" style="margin-bottom:6px;">📋 关卡文本</h2>
+    <p id="gTextPanelHint" style="font-size:13px;color:#9fb6c9;margin:0 0 10px;"></p>
+    <textarea id="gTextArea" spellcheck="false"
+      style="width:100%;height:min(46vh,340px);box-sizing:border-box;background:#0f131a;color:#cdd6df;border:1px solid #2c3540;border-radius:12px;padding:12px;font-family:Consolas,Menlo,monospace;font-size:13px;resize:vertical;white-space:pre;overflow:auto;"></textarea>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+      <button class="start-btn" id="gTextOk" style="flex:2;">✔ 确定</button>
+      <button class="start-btn" id="gTextCopyBtn" style="flex:1;">📋 复制</button>
+      <button class="start-btn mod" id="gTextBack" style="flex:1;">返回</button>
+    </div>
+    <div id="gTextMsg" style="font-size:12px;color:#7fd1ff;text-align:center;min-height:18px;margin-top:8px;"></div>
   </div>
 
   <div class="panel" id="gWinPanel">
@@ -3106,28 +3139,55 @@
     LEVELS.forEach(function (_, j) { addLevelCard(j); });
     refreshExportBtn();
   }
+  // 待导出的数据（确认导出后先存起来，让用户选择 json 文件还是文本）
+  var pendingExportJson = "";
+  var pendingExportNames = [];
   function doExportSelected() {
     var picked = [];
     for (var k in exportSel) if (exportSel[k]) picked.push(LEVELS[+k]);
     if (!picked.length) { setImportMsg("请先勾选要导出的关卡"); return; }
-    var json, fname;
     if (picked.length === 1) {
-      json = JSON.stringify(picked[0], null, 2);
-      fname = (picked[0].name || "level").replace(/\s+/g, "_") + ".json";
+      pendingExportJson = JSON.stringify(picked[0], null, 2);
     } else {
-      json = JSON.stringify(picked, null, 2);
-      fname = "导出关卡_" + picked.length + "关.json";
+      pendingExportJson = JSON.stringify(picked, null, 2);
     }
-    var blob = new Blob([json], { type: "application/json" });
+    pendingExportNames = picked.map(function (x) { return x.name; });
+    exitExportMode();
+    // 弹出导出方式选择面板（JSON 文件 / 文本）
+    showExportModePanel();
+  }
+  function showExportModePanel() {
+    gStartPanel.style.display = "none";
+    document.getElementById("gExportModePanel").style.display = "block";
+    document.getElementById("gExportModeSel").textContent = "已选择 " + pendingExportNames.length + " 关：" + pendingExportNames.join("、");
+    document.getElementById("gExportModeInfo").textContent = "请选择导出的方式：";
+  }
+  function hideExportModePanel() {
+    document.getElementById("gExportModePanel").style.display = "none";
+    gStartPanel.style.display = "block";
+  }
+  function exportAsJsonFile() {
+    var fname;
+    if (pendingExportNames.length === 1) {
+      fname = (pendingExportNames[0] || "level").replace(/\s+/g, "_") + ".json";
+    } else {
+      fname = "导出关卡_" + pendingExportNames.length + "关.json";
+    }
+    var blob = new Blob([pendingExportJson], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = fname;
     a.click();
     URL.revokeObjectURL(a.href);
-    var names = picked.map(function (x) { return x.name; });
-    exitExportMode();
-    setImportMsg("已导出 " + picked.length + " 关：" + names.join("、"));
+    hideExportModePanel();
+    setImportMsg("已导出 " + pendingExportNames.length + " 关：" + pendingExportNames.join("、"));
   }
+  document.getElementById("gExportAsJson").addEventListener("click", exportAsJsonFile);
+  document.getElementById("gExportAsText").addEventListener("click", function(){
+    hideExportModePanel();
+    showTextExport(pendingExportJson);
+  });
+  document.getElementById("gExportModeBack").addEventListener("click", hideExportModePanel);
   // 导入的关卡持久化，供编辑器回读重新编辑
   function saveCustomLevel(lvl) {
     try {
@@ -3141,7 +3201,94 @@
     } catch (e) {}
   }
   function setImportMsg(m) { document.getElementById("gImportMsg").textContent = m; }
-  document.getElementById("gImportBtn").addEventListener("click", function(){ exitDelMode(); exitExportMode(); document.getElementById("gFileInput").click(); });
+  // 导入方式选择面板（主页内）：选 JSON 文件 或 文本
+  function showImportModePanel() {
+    gStartPanel.style.display = "none";
+    document.getElementById("gImportModePanel").style.display = "block";
+  }
+  function hideImportModePanel() {
+    document.getElementById("gImportModePanel").style.display = "none";
+    gStartPanel.style.display = "block";
+  }
+  document.getElementById("gImportBtn").addEventListener("click", function(){
+    exitDelMode(); exitExportMode();
+    showImportModePanel();
+  });
+  document.getElementById("gImportAsFile").addEventListener("click", function(){
+    hideImportModePanel();
+    document.getElementById("gFileInput").click();
+  });
+  document.getElementById("gImportAsText").addEventListener("click", function(){
+    hideImportModePanel();
+    showTextPanel("import");
+  });
+  document.getElementById("gImportModeBack").addEventListener("click", hideImportModePanel);
+
+  // ---------- 文本导入 / 导出（主页内面板）----------
+  var gStartPanel = document.getElementById("gStartPanel");
+  var gTextPanel = document.getElementById("gTextPanel");
+  var gTextArea = document.getElementById("gTextArea");
+  var textMode = "import"; // import | export
+  var textExportResult = "";
+  function setTextMsg(m) { document.getElementById("gTextMsg").textContent = m; }
+  function showTextPanel(mode) {
+    textMode = mode;
+    gStartPanel.style.display = "none";
+    gTextPanel.style.display = "block";
+    document.getElementById("gTextPanelTitle").textContent = mode === "import" ? "📋 从文本导入关卡" : "📋 导出关卡到文本";
+    document.getElementById("gTextPanelHint").textContent = mode === "import"
+      ? "将关卡 JSON 文本粘贴到下方文本框，点「确定」导入（支持单关、关卡数组或多关 {levels:[...]}）："
+      : "下方为导出的关卡 JSON 文本，可直接复制或点「复制」；已尝试自动写入剪贴板：";
+    gTextArea.value = mode === "import" ? "" : textExportResult;
+    setTextMsg("");
+    // 导出模式：隐藏确定按钮（只需复制），导入模式：显示确定、隐藏复制按钮
+    document.getElementById("gTextOk").style.display = mode === "import" ? "" : "none";
+    document.getElementById("gTextCopyBtn").style.display = mode === "import" ? "none" : "";
+    if (mode === "export" && textExportResult) { try { gTextArea.select(); } catch (e) {} }
+    gTextArea.focus();
+    // 导出：尝试写入剪贴板
+    if (mode === "export") {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(textExportResult).then(function () {
+            setTextMsg("已复制到剪贴板");
+          }).catch(function () {
+            setTextMsg("自动复制失败，可点「复制」或手动 Ctrl+C");
+          });
+        } else {
+          setTextMsg("已生成文本，请手动复制");
+        }
+      } catch (e) { setTextMsg("已生成文本，请手动复制"); }
+    }
+  }
+  function hideTextPanel() {
+    gTextPanel.style.display = "none";
+    gStartPanel.style.display = "block";
+  }
+  function showTextExport(json) {
+    textExportResult = json;
+    showTextPanel("export");
+  }
+  document.getElementById("gTextOk").addEventListener("click", function(){
+    if (textMode === "import") {
+      importLevelText(gTextArea.value, false);
+      hideTextPanel();
+    }
+  });
+  document.getElementById("gTextCopyBtn").addEventListener("click", function(){
+    gTextArea.select();
+    try {
+      if (document.execCommand) document.execCommand("copy");
+    } catch (e) {}
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(gTextArea.value);
+    } catch (e) {}
+    setTextMsg("已复制到剪贴板");
+  });
+  document.getElementById("gTextBack").addEventListener("click", function(){
+    exitExportMode();
+    hideTextPanel();
+  });
 
   // ---------- 车辆参数设置 ----------
   var vehicleModal = document.getElementById("gVehicleModal");
@@ -3427,7 +3574,7 @@
       exitDelMode(); exitEditMode();
       exportMode = true; exportSel = {};
       refreshExportMode();
-      setImportMsg("勾选要导出的关卡（可多选），再点「确认导出」");
+      setImportMsg("勾选要导出的关卡（可多选），再点「导出关卡」确认，可选择导出为 JSON 文件或文本");
     } else {
       doExportSelected();
     }
@@ -6413,7 +6560,7 @@
       try { parent.postMessage({ type: "semi-game-switch" }, "*"); } catch (e) {}
       setMsg("已写入本地存储，正在切换到游戏…");
     } else {
-      window.open("半挂车倒车模拟_v2.1.html", "_blank");
+      window.open("半挂车倒车模拟_v2.2.html", "_blank");
       setMsg("已写入本地存储并打开游戏");
     }
   }
