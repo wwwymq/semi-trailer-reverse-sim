@@ -482,6 +482,7 @@
     <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
       <button class="tbtn" id="gImportBtn" style="flex:1;">📂 导入关卡</button>
       <button class="tbtn" id="gExportBtn" style="flex:1;">📤 导出关卡</button>
+      <button class="tbtn" id="gExportCancelBtn" style="flex:1;display:none;background:#b03a3a;color:#fff;">✕ 取消</button>
       <button class="tbtn" id="gDeleteLevelBtn" style="flex:1;">🗑 删除关卡</button>
       <input type="file" id="gFileInput" accept=".json,application/json" style="display:none" />
     </div>
@@ -504,7 +505,7 @@
     <p style="font-size:12px;color:#7fd1ff;margin:0 0 12px;min-height:16px;" id="gExportModeSel"></p>
     <button class="start-btn" id="gExportAsJson" style="background:#2f6df0;color:#fff;">💾 导出为 JSON 文件</button>
     <button class="start-btn mod" id="gExportAsText" style="margin-top:8px;">📋 导出为文本</button>
-    <button class="start-btn" id="gExportModeBack" style="background:#3a4452;color:#fff;margin-top:8px;">返回</button>
+    <button class="start-btn" id="gExportModeBack" style="background:#3a4452;color:#fff;margin-top:8px;">✕ 取消导出</button>
   </div>
 
   <!-- 主页内文本导入/导出面板（非弹窗，直接在主页展开的文本框区域） -->
@@ -3001,6 +3002,7 @@
   function refreshExportBtn() {
     var n = 0; for (var k in exportSel) if (exportSel[k]) n++;
     document.getElementById("gExportBtn").textContent = exportMode ? (n ? "✓ 确认导出 (" + n + ")" : "✓ 确认导出") : "📤 导出关卡";
+    document.getElementById("gExportCancelBtn").style.display = exportMode ? "flex" : "none";
   }
   function exitExportMode() {
     if (!exportMode) return;
@@ -3448,10 +3450,14 @@
       exitDelMode(); exitEditMode();
       exportMode = true; exportSel = {};
       refreshExportMode();
-      setImportMsg("勾选要导出的关卡（可多选），再点「导出关卡」确认，可选择导出为 JSON 文件或文本");
+      setImportMsg("勾选要导出的关卡（可多选），再点「确认导出」，或点「✕ 取消」退出");
     } else {
       doExportSelected();
     }
+  });
+  document.getElementById("gExportCancelBtn").addEventListener("click", function(){
+    exitExportMode();
+    setImportMsg("已取消导出");
   });
   document.getElementById("gFileInput").addEventListener("change", function(e){
     if (e.target.files && e.target.files[0]) {
