@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>半挂车倒车模拟 v2.2（游戏 + 编辑器）</title>
+<title>半挂车倒车模拟 v2.3（游戏 + 编辑器）</title>
 <style>
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -297,6 +297,14 @@
     background: transparent; border: none; box-shadow: none;
     touch-action: none; user-select: none; cursor: grab;
   }
+  /* 方向控制按键方案：水平布置，可拖动 */
+  #gDirButtons {
+    position: absolute; left: 18px; bottom: 14px;
+    display: flex; flex-direction: row; gap: 12px; align-items: center;
+    pointer-events: auto;
+  }
+  #gDirButtons .btn.dir { width: 70px; height: 66px; font-size: 24px; font-weight: 700; border-radius: 18px; }
+  #gDirButtons.hidden { display: none; }
   #gPedalRight {
     position: absolute; right: 18px; bottom: 14px;
     display: flex; flex-direction: column; gap: 12px;
@@ -349,7 +357,7 @@
   .lp-btns .tbtn { flex: 1; }
   /* 编辑模式：控件可拖动 */
   #gSteerLayer.editing #gSteerWrap, #gSteerLayer.editing #gPedalRight { cursor: move; }
-  #gSteerWrap.dragging, #gPedalRight.dragging, #gSpeedBox.dragging { outline: 1px dashed #ffd24a; border-radius: 8px; }
+  #gSteerWrap.dragging, #gPedalRight.dragging, #gSpeedBox.dragging, #gDirButtons.dragging { outline: 1px dashed #ffd24a; border-radius: 8px; }
 
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -529,6 +537,11 @@
       <div id="gSteerWrap">
         <canvas id="gSteerWheel" width="140" height="140"></canvas>
       </div>
+      <!-- 方向控制按键方案：水平布置，可拖动（按钮控制方案时显示，方向盘方案时隐藏） -->
+      <div id="gDirButtons" class="hidden">
+        <button class="btn dir" id="gOverLeft">⟲</button>
+        <button class="btn dir" id="gOverRight">⟳</button>
+      </div>
       <div id="gPedalRight">
         <button class="btn fwd" id="gOverFwd">前进</button>
         <button class="btn rev" id="gOverRev">倒车</button>
@@ -536,7 +549,15 @@
       <!-- 布局编辑面板 -->
       <div id="gLayoutPanel" class="hidden">
         <div class="lp-title">⚙ 布局编辑</div>
-        <div class="lp-hint">拖动方向盘 / 按钮调整位置，用滑块调整大小</div>
+        <div class="lp-hint">拖动控件调整位置，用滑块调整大小</div>
+        <div class="lp-row">
+          <label>方向控制</label>
+          <select id="lpControl" class="lp-sel">
+            <option value="wheel">方向盘</option>
+            <option value="buttons">方向按键</option>
+          </select>
+          <span class="lp-desc">选择转向方式</span>
+        </div>
         <div class="lp-row">
           <label>方向盘</label>
           <input type="range" id="lpSteerScale" min="0.5" max="1.8" step="0.05" value="1" />
@@ -3115,7 +3136,7 @@
   // ---------- 布局编辑（自定义方向盘/按钮位置与缩放） ----------
   // 布局数据：方向盘锚左下角(left/bottom)，前进后退锚右下角(right/bottom)
   var LAYOUT_KEY = "ct_ui_layout";
-  var uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 } };
+  var uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
   // 转向手感配置：turns=方向盘可转圈数，returnSpeed=自动回正速度(每秒回正的比例)
   var STEER_CFG_KEY = "ct_steer_cfg";
   var steerCfg = { turns: 1.5, returnSpeed: 0.5 };
@@ -3133,8 +3154,8 @@
         var o = JSON.parse(raw);
         if (o && o.steer) {
           // 兼容旧存储：逐字段合并默认值，避免 applyLayout 访问 undefined 抛错
-          var def = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 } };
-          ["steer", "pedal", "speed"].forEach(function(k){
+          var def = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
+          ["steer", "pedal", "speed", "dir"].forEach(function(k){
             if (!o[k] || typeof o[k] !== "object") { o[k] = JSON.parse(JSON.stringify(def[k])); return; }
             if (typeof o[k].l !== "number") o[k].l = def[k].l;
             if (typeof o[k].b !== "number") o[k].b = def[k].b;
@@ -3144,6 +3165,7 @@
           if (!o.stage || typeof o.stage !== "object") o.stage = { x: 0, y: 0 };
           if (typeof o.stage.x !== "number") o.stage.x = 0;
           if (typeof o.stage.y !== "number") o.stage.y = 0;
+          if (o.control !== "buttons") o.control = "wheel";
           uiLayout = o;
         }
       }
@@ -3169,6 +3191,24 @@
     // 世界画布：在布局编辑中可拖动调整位置（transform 平移，不破坏 flex 布局）
     var st = document.getElementById("gStage");
     if (st) st.style.transform = "translate(" + (uiLayout.stage.x || 0) + "px, " + (uiLayout.stage.y || 0) + "px)";
+    // 方向控制按键位置
+    var d = document.getElementById("gDirButtons");
+    if (d) {
+      d.style.left = (uiLayout.dir.l || 18) + "px"; d.style.bottom = (uiLayout.dir.b || 14) + "px";
+      d.style.transform = "scale(" + (uiLayout.dir.s || 1) + ")"; d.style.transformOrigin = "left bottom";
+    }
+    applyControl();
+  }
+  // 切换方向控制方案：wheel=方向盘，buttons=方向按键
+  function applyControl() {
+    var layer = document.getElementById("gSteerLayer");
+    var useButtons = uiLayout.control === "buttons";
+    var wheelWrap = document.getElementById("gSteerWrap");
+    var dirBtns = document.getElementById("gDirButtons");
+    if (layer && !layer.classList.contains("hidden")) {
+      if (wheelWrap) wheelWrap.style.display = useButtons ? "none" : "";
+      if (dirBtns) dirBtns.classList.toggle("hidden", !useButtons);
+    }
   }
   // 缩放滑块值回显
   function syncScaleUI() {
@@ -3176,6 +3216,8 @@
     if (sv) { sv.value = uiLayout.steer.s; document.getElementById("lpSteerScaleV").textContent = Math.round(uiLayout.steer.s * 100) + "%"; }
     if (pv) { pv.value = uiLayout.pedal.s; document.getElementById("lpPedalScaleV").textContent = Math.round(uiLayout.pedal.s * 100) + "%"; }
     if (spv) { spv.value = uiLayout.speed.s; document.getElementById("lpSpeedScaleV").textContent = Math.round(uiLayout.speed.s * 100) + "%"; }
+    var cv = document.getElementById("lpControl");
+    if (cv) cv.value = uiLayout.control;
     var tv = document.getElementById("lpTurns");
     if (tv) tv.value = String(steerCfg.turns);
     var rv = document.getElementById("lpReturn");
@@ -3189,11 +3231,12 @@
     var stageEl = document.getElementById("gSteerLayer");
     var target = which === "steer" ? document.getElementById("gSteerWrap")
                : (which === "pedal" ? document.getElementById("gPedalRight")
-               : document.getElementById("gSpeedBox"));
+               : (which === "speed" ? document.getElementById("gSpeedBox")
+               : document.getElementById("gDirButtons")));
     if (!stageEl || !target) return { a: a, b: b };
     var sw = stageEl.clientWidth, sh = stageEl.clientHeight;
     var tw = target.offsetWidth, th = target.offsetHeight;
-    var s = which === "steer" ? uiLayout.steer.s : (which === "pedal" ? uiLayout.pedal.s : uiLayout.speed.s);
+    var s = which === "steer" ? uiLayout.steer.s : (which === "pedal" ? uiLayout.pedal.s : (which === "speed" ? uiLayout.speed.s : uiLayout.dir.s));
     var wpx = tw * s, hpx = th * s;
     a = Math.max(0, Math.min(a, sw - wpx));
     b = Math.max(0, Math.min(b, sh - hpx));
@@ -3202,7 +3245,8 @@
   function startEditDrag(which, e) {
     var target = which === "steer" ? document.getElementById("gSteerWrap")
                : (which === "pedal" ? document.getElementById("gPedalRight")
-               : document.getElementById("gSpeedBox"));
+               : (which === "speed" ? document.getElementById("gSpeedBox")
+               : document.getElementById("gDirButtons")));
     var p = (e.touches && e.touches[0]) ? e.touches[0] : e;
     var rect = target.getBoundingClientRect();
     editDrag = { which: which, offX: p.clientX - rect.left, offY: p.clientY - rect.top };
@@ -3218,10 +3262,12 @@
     var relX = p.clientX - srect.left, relY = p.clientY - srect.top;
     var target = editDrag.which === "steer" ? document.getElementById("gSteerWrap")
                : (editDrag.which === "pedal" ? document.getElementById("gPedalRight")
-               : document.getElementById("gSpeedBox"));
+               : (editDrag.which === "speed" ? document.getElementById("gSpeedBox")
+               : document.getElementById("gDirButtons")));
     var scale = editDrag.which === "steer" ? uiLayout.steer.s
               : (editDrag.which === "pedal" ? uiLayout.pedal.s
-              : uiLayout.speed.s);
+              : (editDrag.which === "speed" ? uiLayout.speed.s
+              : uiLayout.dir.s));
     var tw = target.offsetWidth * scale, th = target.offsetHeight * scale;
     if (editDrag.which === "steer") {
       // 锚左下角：left = relX - offX, bottom = stageH - (relY + (th - offY))
@@ -3237,13 +3283,20 @@
       var bottom2 = stageEl.clientHeight - topY2;
       var c2 = clampAnchor("pedal", right, bottom2);
       uiLayout.pedal.r = c2.a; uiLayout.pedal.b = c2.b;
-    } else {
+    } else if (editDrag.which === "speed") {
       // speed 锚右下角：与 pedal 相同公式
       var right3 = stageEl.clientWidth - (relX + (tw - editDrag.offX));
       var topY3 = relY + (th - editDrag.offY);
       var bottom3 = stageEl.clientHeight - topY3;
       var c3 = clampAnchor("speed", right3, bottom3);
       uiLayout.speed.r = c3.a; uiLayout.speed.b = c3.b;
+    } else {
+      // dir 锚左下角：与 steer 相同公式
+      var left2 = relX - editDrag.offX;
+      var topY4 = relY + (th - editDrag.offY);
+      var bottom4 = stageEl.clientHeight - topY4;
+      var c4 = clampAnchor("dir", left2, bottom4);
+      uiLayout.dir.l = c4.a; uiLayout.dir.b = c4.b;
     }
     applyLayout();
   }
@@ -3252,7 +3305,8 @@
     e.preventDefault();
     if (editDrag.which === "steer") document.getElementById("gSteerWrap").classList.remove("dragging");
     else if (editDrag.which === "pedal") document.getElementById("gPedalRight").classList.remove("dragging");
-    else document.getElementById("gSpeedBox").classList.remove("dragging");
+    else if (editDrag.which === "speed") document.getElementById("gSpeedBox").classList.remove("dragging");
+    else document.getElementById("gDirButtons").classList.remove("dragging");
     editDrag = null;
     saveLayout();
   }
@@ -3273,9 +3327,13 @@
       saveLayout();
     });
     document.getElementById("lpReset").addEventListener("click", function(){
-      uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 } };
+      uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
       steerCfg = { turns: 1.5, returnSpeed: 0.5 };
       applyLayout(); syncScaleUI(); saveLayout(); saveSteerCfg();
+    });
+    document.getElementById("lpControl").addEventListener("change", function(e){
+      uiLayout.control = e.target.value;
+      applyLayout(); saveLayout();
     });
     document.getElementById("lpSteerScale").addEventListener("input", function(e){
       uiLayout.steer.s = parseFloat(e.target.value);
@@ -3314,6 +3372,10 @@
     bindDrag(w, "steer"); bindDrag(p, "pedal");
     var sb = document.getElementById("gSpeedBox");
     if (sb) bindDrag(sb, "speed");
+    var dir = document.getElementById("gDirButtons");
+    if (dir) bindDrag(dir, "dir");
+    // 方向控制按键：绑定向 left/right（按钮控制方案）
+    bindBtn("gOverLeft", "left"); bindBtn("gOverRight", "right");
     // 世界画布：编辑模式可拖动调整位置（transform 平移）；在 gSteerLayer 上委托，点击控制元素时不触发画布拖动
     var stageEl = document.getElementById("gStage");
     var stageDrag = null;   // { sx, sy }
@@ -3324,7 +3386,7 @@
         if (!document.getElementById("gSteerLayer").classList.contains("editing")) return;
         // 点击在控制元素/布局面板内则交由其处理，不当作画布拖动
         var t = e.target;
-        if (t.closest && t.closest("#gSteerWrap, #gPedalRight, #gSpeedBox, #gLayoutPanel, #gSteerWheel, #gOverFwd, #gOverRev")) return;
+        if (t.closest && t.closest("#gSteerWrap, #gPedalRight, #gSpeedBox, #gDirButtons, #gLayoutPanel, #gSteerWheel, #gOverFwd, #gOverRev, #gOverLeft, #gOverRight")) return;
         stageDrag = { sx: e.clientX, sy: e.clientY, ox: uiLayout.stage.x || 0, oy: uiLayout.stage.y || 0 };
         stageEl.style.cursor = "grabbing";
         e.preventDefault();
@@ -6824,7 +6886,7 @@
       try { parent.postMessage({ type: "semi-game-switch" }, "*"); } catch (e) {}
       setMsg("已写入本地存储，正在切换到游戏…");
     } else {
-      window.open("半挂车倒车模拟_v2.2.html", "_blank");
+      window.open("半挂车倒车模拟_v2.3.html", "_blank");
       setMsg("已写入本地存储并打开游戏");
     }
   }
