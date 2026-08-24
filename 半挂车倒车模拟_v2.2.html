@@ -314,6 +314,7 @@
     padding: 4px 4px; background: transparent;
     flex-shrink: 0; z-index: 9; pointer-events: auto;
     transform-origin: right bottom; min-width: 0;
+    width: auto; height: auto;   /* 方向盘模式下固定由内容决定，不响应 media 自适大小 */
   }
   #gApp.steer-mode #gSpeedBox .spdTitle { font-size: 11px; white-space: nowrap; }
   #gApp.steer-mode #gSpeedSlider {
