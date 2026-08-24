@@ -9,7 +9,7 @@
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #11151a; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
   #gApp { display: flex; flex-direction: column; height: 100%; }
-  #gMain { display: flex; flex: 1; min-height: 0; }
+  #gMain { display: flex; flex: 1; min-height: 0; position: relative; }
   #gStage { flex: 1; position: relative; min-width: 0; background: #1b2129; }
   #gGame { display: block; width: 100%; height: 100%; touch-action: none; }
 
@@ -285,7 +285,7 @@
   }
 
   /* ===== 移动端方向盘模式：场景全屏 + 左手方向盘 + 右手前进/后退叠加层 ===== */
-  #gSteerLayer { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+  #gSteerLayer { position: absolute; inset: 0; z-index: 8; pointer-events: auto; }
   #gSteerLayer.hidden { display: none; }
   #gSteerWrap {
     position: absolute; left: 18px; bottom: 14px;
@@ -508,55 +508,6 @@
 
     <div id="gStage">
       <canvas id="gGame"></canvas>
-      <!-- 移动端方向盘模式叠加层：左手方向盘 + 右手前进/后退 -->
-      <div id="gSteerLayer" class="hidden">
-        <div id="gSteerWrap">
-          <canvas id="gSteerWheel" width="140" height="140"></canvas>
-        </div>
-        <div id="gPedalRight">
-          <button class="btn fwd" id="gOverFwd">前进</button>
-          <button class="btn rev" id="gOverRev">倒车</button>
-        </div>
-        <!-- 布局编辑面板 -->
-        <div id="gLayoutPanel" class="hidden">
-          <div class="lp-title">⚙ 布局编辑</div>
-          <div class="lp-hint">拖动方向盘 / 按钮调整位置，用滑块调整大小</div>
-          <div class="lp-row">
-            <label>方向盘</label>
-            <input type="range" id="lpSteerScale" min="0.5" max="1.8" step="0.05" value="1" />
-            <span id="lpSteerScaleV">100%</span>
-          </div>
-          <div class="lp-row">
-            <label>前进/倒车</label>
-            <input type="range" id="lpPedalScale" min="0.5" max="1.8" step="0.05" value="1" />
-            <span id="lpPedalScaleV">100%</span>
-          </div>
-          <div class="lp-row">
-            <label>限速</label>
-            <input type="range" id="lpSpeedScale" min="0.5" max="1.8" step="0.05" value="1" />
-            <span id="lpSpeedScaleV">100%</span>
-          </div>
-          <div class="lp-row">
-            <label>转动圈数</label>
-            <select id="lpTurns" class="lp-sel">
-              <option value="0.5">0.5 圈</option>
-              <option value="1">1 圈</option>
-              <option value="1.5">1.5 圈</option>
-              <option value="2">2 圈</option>
-            </select>
-            <span class="lp-desc">最大可转角度</span>
-          </div>
-          <div class="lp-row">
-            <label>回正速度</label>
-            <input type="range" id="lpReturn" min="0" max="1" step="0.05" value="0.5" />
-            <span id="lpReturnV">中</span>
-          </div>
-          <div class="lp-btns">
-            <button class="tbtn" id="lpReset">↺ 重置</button>
-            <button class="tbtn primary" id="lpDone">✓ 完成</button>
-          </div>
-        </div>
-      </div>
     </div>
 
     <div id="gRightSide">
@@ -571,6 +522,56 @@
       <span class="side-label">油门</span>
       <button class="btn fwd" id="gBFwd">前进</button>
       <button class="btn rev" id="gBRev">倒车</button>
+    </div>
+
+    <!-- 方向盘模式叠加层：放在 #gMain 内（#gStage 之外），拖动画布时控制元素不跟随移动 -->
+    <div id="gSteerLayer" class="hidden">
+      <div id="gSteerWrap">
+        <canvas id="gSteerWheel" width="140" height="140"></canvas>
+      </div>
+      <div id="gPedalRight">
+        <button class="btn fwd" id="gOverFwd">前进</button>
+        <button class="btn rev" id="gOverRev">倒车</button>
+      </div>
+      <!-- 布局编辑面板 -->
+      <div id="gLayoutPanel" class="hidden">
+        <div class="lp-title">⚙ 布局编辑</div>
+        <div class="lp-hint">拖动方向盘 / 按钮调整位置，用滑块调整大小</div>
+        <div class="lp-row">
+          <label>方向盘</label>
+          <input type="range" id="lpSteerScale" min="0.5" max="1.8" step="0.05" value="1" />
+          <span id="lpSteerScaleV">100%</span>
+        </div>
+        <div class="lp-row">
+          <label>前进/倒车</label>
+          <input type="range" id="lpPedalScale" min="0.5" max="1.8" step="0.05" value="1" />
+          <span id="lpPedalScaleV">100%</span>
+        </div>
+        <div class="lp-row">
+          <label>限速</label>
+          <input type="range" id="lpSpeedScale" min="0.5" max="1.8" step="0.05" value="1" />
+          <span id="lpSpeedScaleV">100%</span>
+        </div>
+        <div class="lp-row">
+          <label>转动圈数</label>
+          <select id="lpTurns" class="lp-sel">
+            <option value="0.5">0.5 圈</option>
+            <option value="1">1 圈</option>
+            <option value="1.5">1.5 圈</option>
+            <option value="2">2 圈</option>
+          </select>
+          <span class="lp-desc">最大可转角度</span>
+        </div>
+        <div class="lp-row">
+          <label>回正速度</label>
+          <input type="range" id="lpReturn" min="0" max="1" step="0.05" value="0.5" />
+          <span id="lpReturnV">中</span>
+        </div>
+        <div class="lp-btns">
+          <button class="tbtn" id="lpReset">↺ 重置</button>
+          <button class="tbtn primary" id="lpDone">✓ 完成</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -3114,7 +3115,7 @@
   // ---------- 布局编辑（自定义方向盘/按钮位置与缩放） ----------
   // 布局数据：方向盘锚左下角(left/bottom)，前进后退锚右下角(right/bottom)
   var LAYOUT_KEY = "ct_ui_layout";
-  var uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 } };
+  var uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 } };
   // 转向手感配置：turns=方向盘可转圈数，returnSpeed=自动回正速度(每秒回正的比例)
   var STEER_CFG_KEY = "ct_steer_cfg";
   var steerCfg = { turns: 1.5, returnSpeed: 0.5 };
@@ -3132,7 +3133,7 @@
         var o = JSON.parse(raw);
         if (o && o.steer) {
           // 兼容旧存储：逐字段合并默认值，避免 applyLayout 访问 undefined 抛错
-          var def = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 } };
+          var def = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 } };
           ["steer", "pedal", "speed"].forEach(function(k){
             if (!o[k] || typeof o[k] !== "object") { o[k] = JSON.parse(JSON.stringify(def[k])); return; }
             if (typeof o[k].l !== "number") o[k].l = def[k].l;
@@ -3140,6 +3141,9 @@
             if (typeof o[k].r !== "number") o[k].r = (def[k].r != null ? def[k].r : o[k].l);
             if (typeof o[k].s !== "number") o[k].s = 1;
           });
+          if (!o.stage || typeof o.stage !== "object") o.stage = { x: 0, y: 0 };
+          if (typeof o.stage.x !== "number") o.stage.x = 0;
+          if (typeof o.stage.y !== "number") o.stage.y = 0;
           uiLayout = o;
         }
       }
@@ -3162,6 +3166,9 @@
       s.style.right = uiLayout.speed.r + "px"; s.style.bottom = uiLayout.speed.b + "px";
       s.style.transform = "scale(" + uiLayout.speed.s + ")"; s.style.transformOrigin = "right bottom";
     }
+    // 世界画布：在布局编辑中可拖动调整位置（transform 平移，不破坏 flex 布局）
+    var st = document.getElementById("gStage");
+    if (st) st.style.transform = "translate(" + (uiLayout.stage.x || 0) + "px, " + (uiLayout.stage.y || 0) + "px)";
   }
   // 缩放滑块值回显
   function syncScaleUI() {
@@ -3178,8 +3185,8 @@
   // 拖动编辑
   var editDrag = null;   // { which:"steer"|"pedal", offX, offY }
   function clampAnchor(which, a, b) {
-    // a: 水平锚(l 或 r)，b: 底部偏移；限制不溢出 stage
-    var stageEl = document.getElementById("gStage");
+    // a: 水平锚(l 或 r)，b: 底部偏移；限制不溢出舞台区域（用 gSteerLayer 作参照，不被画布 translate 影响）
+    var stageEl = document.getElementById("gSteerLayer");
     var target = which === "steer" ? document.getElementById("gSteerWrap")
                : (which === "pedal" ? document.getElementById("gPedalRight")
                : document.getElementById("gSpeedBox"));
@@ -3206,7 +3213,7 @@
     if (!editDrag) return;
     e.preventDefault();
     var p = (e.touches && e.touches[0]) ? e.touches[0] : e;
-    var stageEl = document.getElementById("gStage");
+    var stageEl = document.getElementById("gSteerLayer");   // 参照用 gSteerLayer（不被画布 translate 影响）
     var srect = stageEl.getBoundingClientRect();
     var relX = p.clientX - srect.left, relY = p.clientY - srect.top;
     var target = editDrag.which === "steer" ? document.getElementById("gSteerWrap")
@@ -3266,7 +3273,7 @@
       saveLayout();
     });
     document.getElementById("lpReset").addEventListener("click", function(){
-      uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 } };
+      uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 } };
       steerCfg = { turns: 1.5, returnSpeed: 0.5 };
       applyLayout(); syncScaleUI(); saveLayout(); saveSteerCfg();
     });
@@ -3307,9 +3314,45 @@
     bindDrag(w, "steer"); bindDrag(p, "pedal");
     var sb = document.getElementById("gSpeedBox");
     if (sb) bindDrag(sb, "speed");
+    // 世界画布：编辑模式可拖动调整位置（transform 平移）；在 gSteerLayer 上委托，点击控制元素时不触发画布拖动
+    var stageEl = document.getElementById("gStage");
+    var stageDrag = null;   // { sx, sy }
+    var layerEl = document.getElementById("gSteerLayer");
+    if (stageEl && layerEl) {
+      stageEl.style.cursor = "grab";
+      layerEl.addEventListener("pointerdown", function(e){
+        if (!document.getElementById("gSteerLayer").classList.contains("editing")) return;
+        // 点击在控制元素/布局面板内则交由其处理，不当作画布拖动
+        var t = e.target;
+        if (t.closest && t.closest("#gSteerWrap, #gPedalRight, #gSpeedBox, #gLayoutPanel, #gSteerWheel, #gOverFwd, #gOverRev")) return;
+        stageDrag = { sx: e.clientX, sy: e.clientY, ox: uiLayout.stage.x || 0, oy: uiLayout.stage.y || 0 };
+        stageEl.style.cursor = "grabbing";
+        e.preventDefault();
+      });
+    }
+    // 控制元素拖动（moveEditDrag / endEditDrag）：在 window 上监听，确保松手一定触发
     window.addEventListener("pointermove", moveEditDrag);
     window.addEventListener("pointerup", endEditDrag);
     window.addEventListener("pointercancel", endEditDrag);
+    window.addEventListener("pointermove", function(e){
+      if (!stageDrag) return;
+      var dx = e.clientX - stageDrag.sx, dy = e.clientY - stageDrag.sy;
+      // clamp：平移范围限制在 ±半屏，避免移出可视区太远
+      uiLayout.stage.x = Math.max(-400, Math.min(400, stageDrag.ox + dx));
+      uiLayout.stage.y = Math.max(-400, Math.min(400, stageDrag.oy + dy));
+      applyLayout();
+    });
+    window.addEventListener("pointerup", function(){
+      if (!stageDrag) return;
+      stageDrag = null;
+      if (stageEl) stageEl.style.cursor = "grab";
+      saveLayout();
+    });
+    window.addEventListener("pointercancel", function(){
+      if (!stageDrag) return;
+      stageDrag = null;
+      if (stageEl) stageEl.style.cursor = "grab";
+    });
   }
   initLayoutEditor();
   // resize 时保持方向盘模式（有防重复初始化保护）；画布尺寸由游戏自身 resize 处理
