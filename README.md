@@ -172,4 +172,35 @@
    - 默认 `padding`（容器 4px + swatch-wrapper 2px）让色块居中留白，视觉不对称、不饱满。
    - **教训**：想让色块铺满容器，需同时清空 `::-webkit-color-swatch-wrapper` 的 padding 和容器 padding，色块圆角与容器一致。
 
+## 错误经验记录（本次：方向盘模式 + 布局编辑）
+
+本次新增移动端方向盘模式与布局编辑自定义，踩了多个「事件绑定 / 层级 / 触摸手势」的坑，逐一记录：
+
+1. **`loadLayout` 从 localStorage 读旧格式覆盖整个 `uiLayout`，缺新字段导致后续 `applyLayout` 访问 undefined 抛异常**
+   - 新增 `uiLayout.speed/stage/dir/control` 字段时，旧存档里没有这些键，`uiLayout = o` 整体覆盖后 `uiLayout.speed.r` 抛 `TypeError`。
+   - **后果**：该错误发生在脚本靠后（布局初始化），**其后所有代码（含关卡渲染）中断**，关卡列表全部消失。
+   - **教训**：从 localStorage 读配置务必**逐字段合并默认值**（`def` 兜底），不要整体覆盖；新增字段要同步 loadLayout 的兼容逻辑。
+
+2. **重构时把 `window.addEventListener("pointermove/pointerup", moveEditDrag/endEditDrag)` 丢失**，导致控制元素「虚线框出现但不跟随、且永不消失」
+   - `startEditDrag` 被 pointerdown 触发（虚线框=`dragging` class 出现），但 **`moveEditDrag`/`endEditDrag` 从未被绑定**——控制元素不跟随拖动，松手也不移除 dragging。
+   - **教训**：事件绑定（尤其 window 级 move/up）改完布局/重构后要**全局搜索确认监听仍存在**；「元素有视觉反馈但不响应」优先查对应事件 handler 是否被绑定。
+
+3. **`pointer-events: none` 父层 + 子元素 `pointer-events: auto` 在覆盖层（`position:absolute; inset:0`）上不可靠**
+   - 让 `#gSteerLayer` 为 `pointer-events:none`（穿透画布），期望子元素 `auto` 生效；但点击控制元素区域实际穿透到画布，触发画布拖动而非控制元素拖动。
+   - **修复**：`#gSteerLayer` 改 `pointer-events:auto`，画布拖动改为**在该层上做事件委托**，用 `e.target.closest()` 判断是否命中控制元素/面板（是则交由其处理，否则作画布拖动）。
+   - **教训**：覆盖层的指针事件用「委托 + 目标判断」比「父 none + 子 auto」可靠。
+
+4. **`#gStage` 的 `transform: translate` 会改变 `getBoundingClientRect()`，被用作控制元素拖动参照导致位置计算错乱**
+   - 画布可拖动后 `#gStage` 带 translate，用它当参照算控制元素相对位置会偏移。
+   - **教训**：被平移/变换的元素不要用作其它元素的坐标参照；改用固定的容器（如 `#gSteerLayer`，不被 translate）。
+
+5. **移动端拖动画布触发页面滚动（手势冲突）**
+   - 画布拖动在 `#gSteerLayer` 上委托，但该层没有 `touch-action:none`，触摸拖动时浏览器默认滚动被触发、pointermove 中断。
+   - **修复**：`#gSteerLayer` 加 `touch-action:none`；同时给其中的**布局面板**单独 `touch-action:manipulation`（面板内按钮/滑块正常点击，不受影响）。
+   - **教训**：要自绘拖动的覆盖层必须显式 `touch-action:none`，但内部需要点击的控件要单独恢复 `manipulation`。
+
+6. **移动端 `touch-action:none` 区域内按钮的 click 可能不合成，点「完成」没反应**
+   - 面板被 `#gSteerLayer` 的 `touch-action:none` 覆盖影响，按钮 click 事件不触发。
+   - **修复**：面板 `touch-action:manipulation`，且关键按钮（`#lpDone`）额外监听 `pointerup` 即时响应。
+
 完整历史见 `git log`；每日开发日志见 `.workbuddy/memory/`（不纳入版本控制）。

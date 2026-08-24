@@ -285,7 +285,7 @@
   }
 
   /* ===== 移动端方向盘模式：场景全屏 + 左手方向盘 + 右手前进/后退叠加层 ===== */
-  #gSteerLayer { position: absolute; inset: 0; z-index: 8; pointer-events: auto; }
+  #gSteerLayer { position: absolute; inset: 0; z-index: 8; pointer-events: auto; touch-action: none; }
   #gSteerLayer.hidden { display: none; }
   #gSteerWrap {
     position: absolute; left: 18px; bottom: 14px;
@@ -342,6 +342,7 @@
     background: rgba(20,24,30,.92); border: 1px solid #2c3540;
     display: flex; flex-direction: column; gap: 10px; z-index: 12;
     pointer-events: auto; box-shadow: 0 12px 32px rgba(0,0,0,.5);
+    touch-action: manipulation;   /* 面板内按钮正常点击，不受 layer touch-action:none 影响 */
   }
   #gLayoutPanel.hidden { display: none; }
   .lp-title { font-size: 15px; font-weight: 700; color: #ffd24a; text-align: center; }
@@ -3320,6 +3321,11 @@
       var willHide = !panel.classList.contains("hidden");
       if (willHide) { panel.classList.add("hidden"); layer.classList.remove("editing"); }
       else { panel.classList.remove("hidden"); layer.classList.add("editing"); syncScaleUI(); }
+    });
+    document.getElementById("lpDone").addEventListener("pointerup", function(){
+      panel.classList.add("hidden");
+      document.getElementById("gSteerLayer").classList.remove("editing");
+      saveLayout();
     });
     document.getElementById("lpDone").addEventListener("click", function(){
       panel.classList.add("hidden");
