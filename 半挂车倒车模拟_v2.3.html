@@ -575,6 +575,11 @@
           <span id="lpSpeedScaleV">100%</span>
         </div>
         <div class="lp-row">
+          <label>画布</label>
+          <input type="range" id="lpStageScale" min="0.5" max="2" step="0.05" value="1" />
+          <span id="lpStageScaleV">100%</span>
+        </div>
+        <div class="lp-row">
           <label>转动圈数</label>
           <select id="lpTurns" class="lp-sel">
             <option value="0.5">0.5 圈</option>
@@ -3137,7 +3142,7 @@
   // ---------- 布局编辑（自定义方向盘/按钮位置与缩放） ----------
   // 布局数据：方向盘锚左下角(left/bottom)，前进后退锚右下角(right/bottom)
   var LAYOUT_KEY = "ct_ui_layout";
-  var uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
+  var uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0, s: 1 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
   // 转向手感配置：turns=方向盘可转圈数，returnSpeed=自动回正速度(每秒回正的比例)
   var STEER_CFG_KEY = "ct_steer_cfg";
   var steerCfg = { turns: 1.5, returnSpeed: 0.5 };
@@ -3155,7 +3160,7 @@
         var o = JSON.parse(raw);
         if (o && o.steer) {
           // 兼容旧存储：逐字段合并默认值，避免 applyLayout 访问 undefined 抛错
-          var def = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
+          var def = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0, s: 1 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
           ["steer", "pedal", "speed", "dir"].forEach(function(k){
             if (!o[k] || typeof o[k] !== "object") { o[k] = JSON.parse(JSON.stringify(def[k])); return; }
             if (typeof o[k].l !== "number") o[k].l = def[k].l;
@@ -3163,9 +3168,10 @@
             if (typeof o[k].r !== "number") o[k].r = (def[k].r != null ? def[k].r : o[k].l);
             if (typeof o[k].s !== "number") o[k].s = 1;
           });
-          if (!o.stage || typeof o.stage !== "object") o.stage = { x: 0, y: 0 };
+          if (!o.stage || typeof o.stage !== "object") o.stage = { x: 0, y: 0, s: 1 };
           if (typeof o.stage.x !== "number") o.stage.x = 0;
           if (typeof o.stage.y !== "number") o.stage.y = 0;
+          if (typeof o.stage.s !== "number") o.stage.s = 1;
           if (o.control !== "buttons") o.control = "wheel";
           uiLayout = o;
         }
@@ -3191,7 +3197,10 @@
     }
     // 世界画布：在布局编辑中可拖动调整位置（transform 平移，不破坏 flex 布局）
     var st = document.getElementById("gStage");
-    if (st) st.style.transform = "translate(" + (uiLayout.stage.x || 0) + "px, " + (uiLayout.stage.y || 0) + "px)";
+    if (st) {
+      st.style.transformOrigin = "center center";
+      st.style.transform = "translate(" + (uiLayout.stage.x || 0) + "px, " + (uiLayout.stage.y || 0) + "px) scale(" + (uiLayout.stage.s || 1) + ")";
+    }
     // 方向控制按键位置
     var d = document.getElementById("gDirButtons");
     if (d) {
@@ -3217,6 +3226,8 @@
     if (sv) { sv.value = uiLayout.steer.s; document.getElementById("lpSteerScaleV").textContent = Math.round(uiLayout.steer.s * 100) + "%"; }
     if (pv) { pv.value = uiLayout.pedal.s; document.getElementById("lpPedalScaleV").textContent = Math.round(uiLayout.pedal.s * 100) + "%"; }
     if (spv) { spv.value = uiLayout.speed.s; document.getElementById("lpSpeedScaleV").textContent = Math.round(uiLayout.speed.s * 100) + "%"; }
+    var stv = document.getElementById("lpStageScale");
+    if (stv) { stv.value = uiLayout.stage.s; document.getElementById("lpStageScaleV").textContent = Math.round(uiLayout.stage.s * 100) + "%"; }
     var cv = document.getElementById("lpControl");
     if (cv) cv.value = uiLayout.control;
     var tv = document.getElementById("lpTurns");
@@ -3333,7 +3344,7 @@
       saveLayout();
     });
     document.getElementById("lpReset").addEventListener("click", function(){
-      uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
+      uiLayout = { steer: { l: 18, b: 14, s: 1 }, pedal: { r: 18, b: 14, s: 1 }, speed: { r: 18, b: 240, s: 1 }, stage: { x: 0, y: 0, s: 1 }, control: "wheel", dir: { l: 18, b: 14, s: 1 } };
       steerCfg = { turns: 1.5, returnSpeed: 0.5 };
       applyLayout(); syncScaleUI(); saveLayout(); saveSteerCfg();
     });
@@ -3354,6 +3365,11 @@
     document.getElementById("lpSpeedScale").addEventListener("input", function(e){
       uiLayout.speed.s = parseFloat(e.target.value);
       document.getElementById("lpSpeedScaleV").textContent = Math.round(uiLayout.speed.s * 100) + "%";
+      applyLayout();
+    });
+    document.getElementById("lpStageScale").addEventListener("input", function(e){
+      uiLayout.stage.s = parseFloat(e.target.value);
+      document.getElementById("lpStageScaleV").textContent = Math.round(uiLayout.stage.s * 100) + "%";
       applyLayout();
     });
     // 转动圈数
