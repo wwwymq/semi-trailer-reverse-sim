@@ -419,7 +419,9 @@
 
   /* 底部状态 */
   #status { display: flex; gap: 16px; align-items: center; padding: 6px 12px; font-size: 12px;
-    background: #3a4453; border-top: 1px solid #4a5766; color: #aab4be; flex-wrap: wrap; }
+    background: #3a4453; border-top: 1px solid #4a5766; color: #aab4be; flex-wrap: nowrap; overflow: hidden; }
+  #status #hint { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status #msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
   #status b { color: #ffd24a; font-variant-numeric: tabular-nums; }
   #hint { color: #7fd1ff; }
   #msg { color: #ff8a65; }
@@ -2299,7 +2301,7 @@
     return {
       name: o.name || "自定义关卡",
       start: o.start || { x: w/2, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
-      world: { w: w, h: h }, boundary: bound,
+      world: { w: w, h: h }, boundary: bound, boundaryAng: (typeof o.boundaryAng === "number") ? o.boundaryAng : 0,
       bay: (o.bay && o.bay.poly && o.bay.poly.length >= 3) ? { poly: o.bay.poly, ang: o.bay.ang || 0 } : null,
       objects: normalizeObjects(o),
       viewport: (o.viewport && o.viewport.w > 0 && o.viewport.h > 0) ? o.viewport : null,
@@ -4280,6 +4282,7 @@
       snap: true,
       start: { x: 40, y: 18, th1: -Math.PI / 2, th2: -Math.PI / 2 },
       boundary: null,
+      boundaryAng: 0,
       bay: null,
       viewport: null,
       follow: 1,
@@ -4378,6 +4381,8 @@
     tool = t;
     if (t !== "select") draftClean();   // 切到绘制/编辑工具时自动取消多边形编辑
     if (t !== "select") selected = null;
+    // 车位统一用矩形拖拽绘制，与物体矩形绘制一致，避免多边形连点时角点被网格吸附偏移
+    if (t === "bay" && shape !== "rect") setShape("rect");
     Array.prototype.forEach.call(document.querySelectorAll("[data-tool]"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-tool") === t);
     });
@@ -4826,7 +4831,7 @@
   function drawSelection() {
     var info = selInfo();
     if (!info) return;
-    var rotatable = selected && (selected.type === "object" || selected.type === "bay" || selected.type === "start");
+    var rotatable = selected && (selected.type === "object" || selected.type === "bay" || selected.type === "start" || selected.type === "boundary");
     var cx = info.cx, cy = info.cy;
     var cs = toScreen(cx, cy);
     ctx.save();
@@ -4851,9 +4856,9 @@
       ctx.moveTo(cs.x, cs.y - 6); ctx.lineTo(cs.x, cs.y + 6);
       ctx.stroke();
     }
-    // 缩放手柄（object/bay）：右下角等比、右中 X、下中 Y
-    if (selected && (selected.type === "object" || selected.type === "bay")) {
-      var spoly = selected.type === "object" ? state.objects[selected.index] : state.bay;
+    // 缩放手柄（object/bay/boundary）：右下角等比、右中 X、下中 Y
+    if (selected && (selected.type === "object" || selected.type === "bay" || selected.type === "boundary")) {
+      var spoly = selected.type === "object" ? state.objects[selected.index] : (selected.type === "bay" ? state.bay : { poly: state.boundary });
       if (spoly && spoly.poly) {
         var bb = bboxOf(spoly.poly);
         var cor = toScreen(bb.maxx, bb.maxy);
@@ -4893,7 +4898,7 @@
     }
     if (selected.type === "boundary" && state.boundary) {
       var bdc = centroid(state.boundary);
-      return { cx: bdc.x, cy: bdc.y, ang: 0 };
+      return { cx: bdc.x, cy: bdc.y, ang: state.boundaryAng || 0 };
     }
     return null;
   }
@@ -4922,9 +4927,9 @@
 
   // 命中检测（select 工具）
   function hitTest(w) {
-    // 缩放手柄：右下角等比 / 右中 X / 下中 Y（object/bay）
-    if (selected && (selected.type === "object" || selected.type === "bay")) {
-      var spoly2 = selected.type === "object" ? state.objects[selected.index] : state.bay;
+    // 缩放手柄：右下角等比 / 右中 X / 下中 Y（object/bay/boundary）
+    if (selected && (selected.type === "object" || selected.type === "bay" || selected.type === "boundary")) {
+      var spoly2 = selected.type === "object" ? state.objects[selected.index] : (selected.type === "bay" ? state.bay : { poly: state.boundary });
       if (spoly2 && spoly2.poly) {
         var bb2 = bboxOf(spoly2.poly);
         var cor2 = toScreen(bb2.maxx, bb2.maxy);
@@ -4938,8 +4943,8 @@
           return { type: selected.type, index: selected.index, scale: true, axis: "y" };
       }
     }
-    // 旋转手柄优先：方向线末端的黄色小圆点（仅 object/bay/start 可旋转）
-    if (selected && (selected.type === "object" || selected.type === "bay" || selected.type === "start")) {
+    // 旋转手柄优先：方向线末端的黄色小圆点（object/bay/start/boundary 可旋转）
+    if (selected && (selected.type === "object" || selected.type === "bay" || selected.type === "start" || selected.type === "boundary")) {
       var sinfo = selInfo();
       if (sinfo) {
         var sang = sinfo.ang != null ? sinfo.ang : 0;
@@ -5029,7 +5034,9 @@
     }
     if ((tool === "object" || tool === "boundary" || tool === "bay") && (shape === "rect" || shape === "circle")) {
       commit();
-      drag = { mode: shape === "rect" ? "rectNew" : "circleNew", x0: w.x, y0: w.y, cx: w.x, cy: w.y };
+      // 矩形/圆形用未吸附的精确光标坐标作为起点，保证角点/圆心与光标中心重合
+      var wr = toWorld(p.x, p.y);
+      drag = { mode: shape === "rect" ? "rectNew" : "circleNew", x0: wr.x, y0: wr.y, cx: wr.x, cy: wr.y };
       draw();
       return;
     }
@@ -5085,10 +5092,25 @@
     } else if (hit.type === "viewport") {
       var vp = state.viewport;
       drag = hit.corner ? { mode: "vpResize" } : { mode: "vpMove", offx: w.x - vp.x, offy: w.y - vp.y };
+    } else if (hit.type === "boundary" && hit.scale) {
+      var bcc = centroid(state.boundary);
+      var wb = toWorld(p.x, p.y);
+      if (hit.axis === "x") {
+        drag = { mode: "boundaryScaleX", poly: state.boundary.slice(), cx: bcc.x,
+          d0: Math.max(0.01, Math.abs(wb.x - bcc.x)) };
+      } else if (hit.axis === "y") {
+        drag = { mode: "boundaryScaleY", poly: state.boundary.slice(), cy: bcc.y,
+          d0: Math.max(0.01, Math.abs(wb.y - bcc.y)) };
+      } else {
+        drag = { mode: "boundaryScale", poly: state.boundary.slice(), cx: bcc.x, cy: bcc.y,
+          d0: Math.max(0.01, Math.hypot(wb.x - bcc.x, wb.y - bcc.y)) };
+      }
     } else if (hit.type === "boundary") {
-      drag = { mode: "boundaryMove", poly: state.boundary.slice(), wx: w.x, wy: w.y };
+      var bc2 = centroid(state.boundary);
+      drag = { mode: "boundaryMove", poly: state.boundary.slice(), cx: bc2.x, cy: bc2.y, wx: w.x, wy: w.y, ang: state.boundaryAng || 0 };
+      if (hit.rotate) drag.mode = "boundaryRotate";
     }
-    if (drag.mode === "startRotate" || drag.mode === "objRotate" || drag.mode === "bayRotate") {
+    if (drag.mode === "startRotate" || drag.mode === "objRotate" || drag.mode === "bayRotate" || drag.mode === "boundaryRotate") {
       var info = selInfo();
       drag.ang0 = Math.atan2(p.y - toScreen(info.cx, info.cy).y, p.x - toScreen(info.cx, info.cy).x);
     }
@@ -5174,6 +5196,33 @@
       case "boundaryMove": {
         var dx3 = w.x - drag.wx, dy3 = w.y - drag.wy;
         state.boundary = drag.poly.map(function (q) { return [q[0] + dx3, q[1] + dy3]; });
+        break;
+      }
+      case "boundaryRotate": {
+        var info3 = selInfo();
+        var cs3 = toScreen(info3.cx, info3.cy);
+        var ang3 = Math.atan2(p.y - cs3.y, p.x - cs3.x) - drag.ang0;
+        state.boundary = rotatePoly(drag.poly, ang3);
+        state.boundaryAng = drag.ang + ang3;
+        break;
+      }
+      case "boundaryScale": {
+        var w11 = toWorld(p.x, p.y);
+        var d3 = Math.max(0.01, Math.hypot(w11.x - drag.cx, w11.y - drag.cy));
+        var f3 = Math.max(0.1, Math.min(10, d3 / drag.d0));
+        state.boundary = scalePoly(drag.poly, drag.cx, drag.cy, f3);
+        break;
+      }
+      case "boundaryScaleX": {
+        var w12 = toWorld(p.x, p.y);
+        var fx3 = Math.max(0.1, Math.min(10, Math.abs(w12.x - drag.cx) / drag.d0));
+        state.boundary = drag.poly.map(function (q) { return [drag.cx + (q[0] - drag.cx) * fx3, q[1]]; });
+        break;
+      }
+      case "boundaryScaleY": {
+        var w13 = toWorld(p.x, p.y);
+        var fy3 = Math.max(0.1, Math.min(10, Math.abs(w13.y - drag.cy) / drag.d0));
+        state.boundary = drag.poly.map(function (q) { return [q[0], drag.cy + (q[1] - drag.cy) * fy3]; });
         break;
       }
       case "vpMove":
@@ -5374,6 +5423,16 @@
       lp.classList.remove("open");
     }
   }
+  // 点击「属性」：切到选择模式，窄屏打开属性抽屉；未选中时自动选中车位，便于查看判定配置
+  function openProps() {
+    if (isNarrow) { togglePanel("props", true); toggleToolbar(false); }
+    setTool("select");
+    if (!selected && state.bay) {
+      selected = { type: "bay" };
+      setMsg("已自动选中车位，可在属性中配置停车判定");
+    }
+    refreshAll();
+  }
 
   // ---------- 物体列表 ----------
   function renderList() {
@@ -5431,6 +5490,7 @@
     } else if (selected.type === "bay" && state.bay) {
       var bc = centroid(state.bay.poly);
       h = row("朝向", '<input type="number" id="pBayAng" value="' + Math.round(state.bay.ang * 180 / Math.PI) + '" step="5"> <span style="color:#8b97a3">°</span>') +
+        '<div class="prop-note">默认沿车位最长边（绘制时自动判定），可在此独立修改；也可用黄色旋转手柄拖动</div>' +
         '<div class="prop-note">顶点 ' + state.bay.poly.length + "　中心 " + bc.x.toFixed(1) + ", " + bc.y.toFixed(1) + "</div>" +
         '<button class="tbtn warn" id="pDelete" style="width:100%">删除车位</button>';
     } else if (selected.type === "start") {
@@ -5521,6 +5581,7 @@
       grid: state.grid,
       start: state.start,
       boundary: state.boundary,
+      boundaryAng: state.boundaryAng || 0,
       bay: state.bay,
       objects: state.objects,
       viewport: state.viewport,
@@ -6884,6 +6945,7 @@
     if (typeof obj.grid === "number") s.grid = obj.grid;
     if (obj.start) s.start = obj.start;
     if (Array.isArray(obj.boundary) && obj.boundary.length >= 3) s.boundary = obj.boundary;
+    if (typeof obj.boundaryAng === "number") s.boundaryAng = obj.boundaryAng;
     if (obj.bay && Array.isArray(obj.bay.poly) && obj.bay.poly.length >= 3) s.bay = obj.bay;
     if (obj.viewport && obj.viewport.w > 0 && obj.viewport.h > 0) s.viewport = obj.viewport;
     if (typeof obj.follow === "number") s.follow = obj.follow;
@@ -7351,7 +7413,7 @@
   // 移动端抽屉
   document.getElementById("menuBtn").addEventListener("click", function () { toggleToolbar(); });
   document.getElementById("floatListBtn").addEventListener("click", function () { togglePanel("list"); });
-  document.getElementById("floatPropsBtn").addEventListener("click", function () { togglePanel("props"); });
+  document.getElementById("floatPropsBtn").addEventListener("click", function () { openProps(); });
   document.getElementById("listCloseBtn").addEventListener("click", function () { togglePanel("list", false); });
   document.getElementById("propsCloseBtn").addEventListener("click", function () { togglePanel("props", false); });
   document.getElementById("fileInput").addEventListener("change", function (e) {
