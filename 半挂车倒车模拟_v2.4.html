@@ -1443,10 +1443,14 @@
     var units = rigGeom(state);
     var n = units.length;
     var last = units[n - 1]; // 末节（挂车或仅车头）
-    // 进车位判定：宽松=末节中心；严格=所有车厢中心
+    // 进车位判定：宽松=末节中心；严格=所有车厢的四个角点都在车位内（车身完整进库）
     if (j.mode === "strict") {
       for (var i = 0; i < n; i++) {
-        if (!pointInPoly(units[i].cx, units[i].cy, bay.poly)) return false;
+        var u = units[i];
+        var cs = corners(u.cx, u.cy, u.ang, u.L, u.W);
+        for (var ci = 0; ci < cs.length; ci++) {
+          if (!pointInPoly(cs[ci].x, cs[ci].y, bay.poly)) return false;
+        }
       }
     } else {
       if (!pointInPoly(last.cx, last.cy, bay.poly)) return false;
@@ -4615,7 +4619,7 @@
           '<option value="free"' + (bj.mode === "free" ? " selected" : "") + '>自由（不判定）</option></select>') +
         row("方向判定", '<label style="display:flex;align-items:center;gap:6px;flex:1"><input type="checkbox" id="pBayDir"' + (bj.dirCheck ? " checked" : "") + '><span style="color:#8b97a3;font-size:12px">要求朝向（显示箭头）</span></label>') +
         row("角度阈值", '<input type="number" id="pBayTh" value="' + Math.round(bj.angThresh * 180 / Math.PI) + '" step="1" min="1" max="85"> <span style="color:#8b97a3">°</span>') +
-        '<div class="prop-note" style="color:#ffb84a">严格：所有车厢中心都进车位；自由：不判定用于练习。合格后车位变绿保持2s再判定成功。</div>' +
+        '<div class="prop-note" style="color:#ffb84a">严格：车身所有实体四角都在车位内；自由：不判定用于练习。合格后车位变绿保持1s再判定成功。</div>' +
         '<div class="prop-sep"></div>' +
         row("朝向", '<input type="number" id="pBayAng" value="' + Math.round(state.bay.ang * 180 / Math.PI) + '" step="5"> <span style="color:#8b97a3">°</span>') +
         '<div class="prop-note">默认沿车位最长边（绘制时自动判定），可在此独立修改；也可用黄色旋转手柄拖动</div>' +
