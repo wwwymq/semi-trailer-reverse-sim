@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>半挂车倒车模拟 v2.3（游戏 + 编辑器）</title>
+<title>半挂车倒车模拟 v2.4（游戏 + 编辑器）</title>
 <style>
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -198,6 +198,7 @@
   .vm-preview-label { font-size: 12px; color: #9aa7b4; margin: 14px 0 8px; text-align: center; }
   .vm-preview { width: 100%; height: auto; flex: 1; min-height: 220px; display: block; background: #e8ecef; border: 1px solid #2a323c; border-radius: 10px; }
   .panel h1 { font-size: 22px; margin-bottom: 6px; color: #ffd24a; }
+  .ver-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; margin-left: 6px; border-radius: 999px; background: #2a323c; color: #7fd1ff; vertical-align: middle; }
   .panel h2 { font-size: 18px; margin-bottom: 10px; color: #7fd1ff; }
   .panel p, .panel li { font-size: 14px; line-height: 1.7; color: #cdd6df; }
   .panel ul { padding-left: 18px; margin: 8px 0; }
@@ -345,6 +346,16 @@
     touch-action: manipulation;   /* 面板内按钮正常点击，不受 layer touch-action:none 影响 */
   }
   #gLayoutPanel.hidden { display: none; }
+  /* 判定面板：与布局对话框统一（顶部居中、同配色） */
+  #gJudgePanel {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    width: 300px; max-width: 92%; padding: 14px 16px; border-radius: 14px;
+    background: rgba(20,24,30,.92); border: 1px solid #2c3540;
+    display: flex; flex-direction: column; gap: 10px; z-index: 12;
+    pointer-events: auto; box-shadow: 0 12px 32px rgba(0,0,0,.5);
+    touch-action: manipulation;
+  }
+  #gJudgePanel.hidden { display: none; }
   .lp-title { font-size: 15px; font-weight: 700; color: #ffd24a; text-align: center; }
   .lp-hint { font-size: 11px; color: #9aa7b4; text-align: center; }
   .lp-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cdd6df; }
@@ -505,11 +516,37 @@
     <div class="hud-actions">
       <button class="tbtn" id="gBBack">← 返回</button>
       <button class="tbtn" id="gBResetTop">↺ 重开</button>
+      <button class="tbtn" id="gJudgeBtn" title="动态修改停车判定">⚖ 判定</button>
       <button class="tbtn" id="gEditLayoutBtn" title="自定义方向盘与按钮的位置/大小">⚙ 布局</button>
     </div>
   </div>
-
   <div id="gMain">
+    <!-- 运行中动态修改停车判定（与布局对话框同样式：相对游戏区顶部居中、lp-* 结构） -->
+    <div id="gJudgePanel" class="hidden">
+      <div class="lp-title">⚖ 停车判定</div>
+      <div class="lp-hint">运行中实时生效，可随时修改</div>
+      <div class="lp-row">
+        <label>模式</label>
+        <select id="gLiveMode" class="lp-sel">
+          <option value="loose">宽松（仅末节进车位）</option>
+          <option value="strict">严格（全部进车位）</option>
+          <option value="free">自由（不判定）</option>
+        </select>
+      </div>
+      <div class="lp-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
+        <label style="width:auto;">方向判定</label>
+        <span class="lp-desc" style="width:auto;text-align:left;"><input type="checkbox" id="gLiveDir" style="accent-color:#ffd24a;vertical-align:middle;"> 要求朝向（各车厢角度偏差平均值 ≤ 阈值）</span>
+      </div>
+      <div class="lp-row">
+        <label>角度阈值</label>
+        <input type="number" id="gLiveTh" value="20" min="1" max="85" step="1" style="width:70px;flex:none;padding:5px 6px;border-radius:8px;border:1px solid #2a323c;background:#232b35;color:#e8edf2;">
+        <span style="width:30px">°</span>
+      </div>
+      <div class="lp-btns">
+        <button class="tbtn" id="gJudgeReset" title="恢复为关卡定义的判定配置">↺ 关卡默认</button>
+        <button class="tbtn primary" id="gJudgeClose">✓ 完成</button>
+      </div>
+    </div>
     <div id="gLeftSide">
       <div class="gSpdSpacer"></div>
       <span class="side-label">转向</span>
@@ -611,7 +648,7 @@
 
 <div id="gOverlay">
   <div class="panel" id="gStartPanel">
-    <h1>🚚 半挂车倒车模拟</h1>
+    <h1>🚚 半挂车倒车模拟 <span class="ver-tag">v2.4</span></h1>
     <p>把挂车倒进黄色虚线车位。半挂车倒车时挂车会<strong>反向甩尾</strong>——这是最难的地方，慢慢来。</p>
     <div class="levels" id="gLevelSel"></div>
     <ul>
@@ -625,6 +662,18 @@
       <span>车辆参数来源</span>
       <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="vehSrc" value="level">关卡定义</label>
       <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="vehSrc" value="global">全局定义</label>
+    </div>
+    <div style="margin-top:10px; display:flex; align-items:center; justify-content:center; gap:16px; flex-wrap:wrap; font-size:13px; color:#cdd6df;">
+      <span>停车判定</span>
+      <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="judgeSrc" value="level" checked>沿用关卡</label>
+      <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="judgeSrc" value="custom">自定义</label>
+      <select id="gJudgeMode" disabled style="padding:3px 6px;border-radius:6px;border:1px solid #2a323c;background:#0f141a;color:#e8edf2;">
+        <option value="loose">宽松</option>
+        <option value="strict">严格</option>
+        <option value="free">自由</option>
+      </select>
+      <label style="display:flex; align-items:center; justify-content:center; gap:5px; cursor:pointer; flex-basis:100%;"><input type="checkbox" id="gJudgeDir" disabled>方向判定（各车厢角度偏差平均值 ≤ 阈值）</label>
+      <label style="display:flex; align-items:center; gap:5px;">阈值<input type="number" id="gJudgeTh" value="20" min="1" max="85" disabled style="width:52px;padding:3px 6px;border-radius:6px;border:1px solid #2a323c;background:#0f141a;color:#e8edf2;">°</label>
     </div>
     <button class="start-btn" id="gNewBtn" style="background:#2f6df0;color:#fff;margin-top:8px;">➕ 新建自定义关卡</button>
     <button class="start-btn mod" id="gModBtn" style="margin-top:8px;">✏️ 修改自定义关卡</button>
@@ -1072,1171 +1121,7 @@
   // ---------- 关卡 ----------
   // 内置关卡仍用矩形描述(易读)，运行时转换为多边形格式。
   // 多边形关卡结构：{ name, start, world{w,h}, boundary:[[x,y]...], bay:{poly,ang}, objects:[{name,poly,color,pattern}], viewport, follow }
-  var BUILTIN_LEVELS = [
-  {
-    "name": "1 直线入库",
-    "start": {
-      "x": 20,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          17,
-          56
-        ],
-        [
-          17,
-          38
-        ],
-        [
-          23,
-          38
-        ],
-        [
-          23,
-          56
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "2 侧方位移",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 26,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          10,
-          56
-        ],
-        [
-          10,
-          38
-        ],
-        [
-          16,
-          38
-        ],
-        [
-          16,
-          56
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "3 夹巷偏移",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 21,
-      "y": 9,
-      "th1": -1.4899352871748168,
-      "th2": -1.4899352871748168
-    },
-    "boundary": [
-      [
-        0.5389023909378068,
-        1.008641575150211
-      ],
-      [
-        40.53890239093781,
-        1.008641575150211
-      ],
-      [
-        40.53890239093781,
-        59.00864157515021
-      ],
-      [
-        0.5389023909378068,
-        59.00864157515021
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          18.151684420893424,
-          57.45796084942331
-        ],
-        [
-          18.151684420893424,
-          38.1039902052206
-        ],
-        [
-          22.660990909511014,
-          38.1039902052206
-        ],
-        [
-          22.660990909511014,
-          57.45796084942331
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            14,
-            14
-          ],
-          [
-            17,
-            14
-          ],
-          [
-            17,
-            58
-          ],
-          [
-            14,
-            58
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            24,
-            14
-          ],
-          [
-            27,
-            14
-          ],
-          [
-            27,
-            58
-          ],
-          [
-            24,
-            58
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "4 锥桶门",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 20,
-      "y": 9,
-      "th1": -1.6710431876850904,
-      "th2": -1.6710431876850904
-    },
-    "boundary": [
-      [
-        -0.11311340297266526,
-        1.0720831969755942
-      ],
-      [
-        39.88688659702734,
-        1.0720831969755942
-      ],
-      [
-        39.88688659702734,
-        59.0720831969756
-      ],
-      [
-        -0.11311340297266526,
-        59.0720831969756
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          17.272799217429817,
-          57.16109567770879
-        ],
-        [
-          17.272799217429817,
-          37.48634066861069
-        ],
-        [
-          22.71869686642872,
-          37.48634066861069
-        ],
-        [
-          22.71869686642872,
-          57.16109567770879
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            15.6,
-            30.4
-          ],
-          [
-            16.8,
-            30.4
-          ],
-          [
-            16.8,
-            31.599999999999998
-          ],
-          [
-            15.6,
-            31.599999999999998
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            23.2,
-            30.4
-          ],
-          [
-            24.4,
-            30.4
-          ],
-          [
-            24.4,
-            31.599999999999998
-          ],
-          [
-            23.2,
-            31.599999999999998
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "障碍物 副本",
-        "poly": [
-          [
-            15.563075800969889,
-            22.672358907751164
-          ],
-          [
-            16.763075800969887,
-            22.672358907751164
-          ],
-          [
-            16.763075800969887,
-            23.87235890775116
-          ],
-          [
-            15.563075800969889,
-            23.87235890775116
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "5 偏位避障",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 27,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0.26212502236635515,
-        0.4845774347245353
-      ],
-      [
-        40.262125022366355,
-        0.4845774347245353
-      ],
-      [
-        40.262125022366355,
-        58.484577434724535
-      ],
-      [
-        0.26212502236635515,
-        58.484577434724535
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          7.233731661079453,
-          56.71103535145637
-        ],
-        [
-          7.233731661079453,
-          37.62525697569748
-        ],
-        [
-          12.421491506694387,
-          37.62525697569748
-        ],
-        [
-          12.421491506694387,
-          56.71103535145637
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            19.417299810727442,
-            20.992983246494475
-          ],
-          [
-            21.917299810727442,
-            20.992983246494475
-          ],
-          [
-            21.917299810727442,
-            50.992983246494475
-          ],
-          [
-            19.417299810727442,
-            50.992983246494475
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "6 直角靠台(左)",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 32,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          1.9528316248203856,
-          51.256080401590296
-        ],
-        [
-          22.861248202076453,
-          51.06857176628564
-        ],
-        [
-          22.903082147616573,
-          55.733325253515694
-        ],
-        [
-          1.9946655703605074,
-          55.92083388882036
-        ]
-      ],
-      "ang": -0.008967853110925683
-    },
-    "objects": [
-      {
-        "name": "矩形1",
-        "poly": [
-          [
-            1.365248288239549,
-            1.149557494453731
-          ],
-          [
-            24.722393196228417,
-            1.149557494453731
-          ],
-          [
-            24.722393196228417,
-            48.42260051816087
-          ],
-          [
-            1.365248288239549,
-            48.42260051816087
-          ]
-        ],
-        "color": "#36b1dd",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "7 直角靠台(右)",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 6,
-      "y": 11,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0.2883886252954966,
-        -0.22990017109215977
-      ],
-      [
-        40.2883886252955,
-        -0.22990017109215977
-      ],
-      [
-        40.2883886252955,
-        57.77009982890784
-      ],
-      [
-        0.2883886252954966,
-        57.77009982890784
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          38.91235831487179,
-          50.08021620865935
-        ],
-        [
-          38.91301571108768,
-          54.97158075282998
-        ],
-        [
-          19.527223008286136,
-          54.974186190770595
-        ],
-        [
-          19.526565612070243,
-          50.08282164659997
-        ]
-      ],
-      "ang": -3.1417270529390935
-    },
-    "objects": [
-      {
-        "name": "矩形1",
-        "poly": [
-          [
-            13,
-            3
-          ],
-          [
-            37.916521325750374,
-            3
-          ],
-          [
-            37.916521325750374,
-            46.304917472572605
-          ],
-          [
-            13,
-            46.304917472572605
-          ]
-        ],
-        "color": "#ea66df",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "8 斜车位",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 27,
-      "y": 42,
-      "th1": -1.5778149997247428,
-      "th2": -1.5778149997247428
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          4.667339171761052,
-          37.95795202194507
-        ],
-        [
-          1.637661567028652,
-          34.138753175471095
-        ],
-        [
-          16.787805594494543,
-          22.120512200440366
-        ],
-        [
-          19.81748319922695,
-          25.939711046914347
-        ]
-      ],
-      "ang": -0.6706272836335891
-    },
-    "objects": [
-      {
-        "name": "矩形1",
-        "poly": [
-          [
-            0.918947086007943,
-            43.5070613820418
-          ],
-          [
-            15.159781726615531,
-            31.684653292078195
-          ],
-          [
-            18.39459395364827,
-            35.5811882169465
-          ],
-          [
-            4.153759313040679,
-            47.4035963069101
-          ]
-        ],
-        "color": "#1eafc2",
-        "pattern": "solid",
-        "ang": -0.6928724083374161,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "矩形1 副本",
-        "poly": [
-          [
-            0.9559777523624469,
-            52.81026131278322
-          ],
-          [
-            15.196812392970035,
-            40.987853222819616
-          ],
-          [
-            18.431624620002772,
-            44.88438814768792
-          ],
-          [
-            4.190789979395182,
-            56.706796237651524
-          ]
-        ],
-        "color": "#1eafc2",
-        "pattern": "solid",
-        "ang": -0.6928724083374161,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "矩形1 副本",
-        "poly": [
-          [
-            1.2088620321527443,
-            25.61174393109627
-          ],
-          [
-            15.449696672760332,
-            13.789335841132669
-          ],
-          [
-            18.68450889979307,
-            17.685870766000974
-          ],
-          [
-            4.44367425918548,
-            29.508278855964576
-          ]
-        ],
-        "color": "#1eafc2",
-        "pattern": "solid",
-        "ang": -0.6928724083374161,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "矩形1 副本",
-        "poly": [
-          [
-            1.2664517643861135,
-            15.46981651126884
-          ],
-          [
-            15.507286404993701,
-            3.6474084213052382
-          ],
-          [
-            18.74209863202644,
-            7.543943346173544
-          ],
-          [
-            4.501263991418849,
-            19.366351436137144
-          ]
-        ],
-        "color": "#1eafc2",
-        "pattern": "solid",
-        "ang": -0.6928724083374161,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "9 Z形绕行",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 30,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          7.3191024330699115,
-          56.33065352461303
-        ],
-        [
-          7.3191024330699115,
-          37.47232137541165
-        ],
-        [
-          12.486612911843427,
-          37.47232137541165
-        ],
-        [
-          12.486612911843427,
-          56.33065352461303
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            0,
-            16
-          ],
-          [
-            18,
-            16
-          ],
-          [
-            18,
-            19
-          ],
-          [
-            0,
-            19
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            22,
-            39
-          ],
-          [
-            40,
-            39
-          ],
-          [
-            40,
-            42
-          ],
-          [
-            22,
-            42
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "10 紧库靠台",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 10,
-      "y": 11,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          31.872105018980037,
-          3.5477832718233433
-        ],
-        [
-          36.609265668777866,
-          3.5477832718233433
-        ],
-        [
-          36.609265668777866,
-          22.687016545667912
-        ],
-        [
-          31.872105018980037,
-          22.687016545667912
-        ]
-      ],
-      "ang": 1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "矩形1",
-        "poly": [
-          [
-            27.385994792285068,
-            0.5346973252512974
-          ],
-          [
-            29.734943303529796,
-            0.5346973252512974
-          ],
-          [
-            29.734943303529796,
-            25.395752771170013
-          ],
-          [
-            27.385994792285068,
-            25.395752771170013
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "矩形2",
-        "poly": [
-          [
-            0.8007726711708596,
-            33.44811141566219
-          ],
-          [
-            23.955357951926693,
-            33.44811141566219
-          ],
-          [
-            23.955357951926693,
-            36.23024499202316
-          ],
-          [
-            0.8007726711708596,
-            36.23024499202316
-          ]
-        ],
-        "color": "#4caf50",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  }
-];
+  var BUILTIN_LEVELS = [{"name":"1 直线入库","world":{"w":40,"h":58},"grid":1,"start":{"x":20,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[-0.48098410532315583,0.28220707002738976],[39.51901589467684,0.28220707002738976],[39.51901589467684,58.28220707002739],[-0.48098410532315583,58.28220707002739]],"boundaryAng":0,"bay":{"poly":[[17.56931642352584,34.997535827446804],[22.372997045374433,34.997535827446804],[22.372997045374433,57.09446668795032],[17.56931642352584,57.09446668795032]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailers":[{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"}]}},{"name":"2 侧方位移","world":{"w":40,"h":58},"grid":1,"start":{"x":26,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[-0.0932541479002289,0.12024276862636896],[39.906745852099775,0.12024276862636896],[39.906745852099775,58.12024276862637],[-0.0932541479002289,58.12024276862637]],"boundaryAng":0,"bay":{"poly":[[6.413493007281307,34.71042647394836],[10.683431337813388,34.71042647394836],[10.683431337813388,56.807357334451886],[6.413493007281307,56.807357334451886]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"3 夹巷偏移","world":{"w":40,"h":58},"grid":1,"start":{"x":21,"y":9,"th1":-1.4899352871748168,"th2":-1.4899352871748168},"boundary":[[0.15256737204758508,0.8494723063407186],[40.152567372047585,0.8494723063407186],[40.152567372047585,58.849472306340715],[0.15256737204758508,58.849472306340715]],"boundaryAng":0,"bay":{"poly":[[18.284456065438,57.881989863242495],[18.284456065438,36.08923808911444],[22.79376255405559,36.08923808911444],[22.79376255405559,57.881989863242495]],"ang":-1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"障碍物","poly":[[14,14],[17,14],[17,58],[14,58]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"障碍物","poly":[[24,14],[27,14],[27,58],[24,58]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"4 锥桶门","world":{"w":40,"h":58},"grid":1,"start":{"x":20,"y":9,"th1":-1.5696903072359742,"th2":-1.5696903072359742},"boundary":[[-0.11311340297266526,1.0720831969755942],[39.88688659702734,1.0720831969755942],[39.88688659702734,59.0720831969756],[-0.11311340297266526,59.0720831969756]],"boundaryAng":0,"bay":{"poly":[[17.20701519662729,35.3517922062411],[21.888611097777776,35.3517922062411],[21.888611097777776,57.629731322060664],[17.20701519662729,57.629731322060664]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"障碍物","poly":[[15.6,30.4],[16.8,30.4],[16.8,31.599999999999998],[15.6,31.599999999999998]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"障碍物","poly":[[23.2,30.4],[24.4,30.4],[24.4,31.599999999999998],[23.2,31.599999999999998]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"障碍物 副本","poly":[[15.563075800969889,22.672358907751164],[16.763075800969887,22.672358907751164],[16.763075800969887,23.87235890775116],[15.563075800969889,23.87235890775116]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"5 偏位避障","world":{"w":40,"h":58},"grid":1,"start":{"x":27,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[0.26212502236635515,0.4845774347245353],[40.262125022366355,0.4845774347245353],[40.262125022366355,58.484577434724535],[0.26212502236635515,58.484577434724535]],"boundaryAng":0,"bay":{"poly":[[5.453356431944883,56.84220067231978],[5.453356431944883,34.794695318695574],[10.641116277559817,34.794695318695574],[10.641116277559817,56.84220067231978]],"ang":-1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"障碍物","poly":[[19.417299810727442,20.992983246494475],[21.917299810727442,20.992983246494475],[21.917299810727442,50.992983246494475],[19.417299810727442,50.992983246494475]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"6 直角靠台(左)","world":{"w":40,"h":58},"grid":1,"start":{"x":32,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[0,0],[40,0],[40,58],[0,58]],"boundaryAng":0,"bay":{"poly":[[1.7589022320143144,55.744505565447795],[1.7239621888880272,51.261206466797944],[23.713476815599172,51.0898338743214],[23.74841685872546,55.57313297297125]],"ang":-0.007793219903886817,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"矩形1","poly":[[1.365248288239549,1.149557494453731],[24.722393196228417,1.149557494453731],[24.722393196228417,48.42260051816087],[1.365248288239549,48.42260051816087]],"color":"#36b1dd","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"7 直角靠台(右)","world":{"w":40,"h":58},"grid":1,"start":{"x":6,"y":11,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[0.2883886252954966,-0.22990017109215977],[40.2883886252955,-0.22990017109215977],[40.2883886252955,57.77009982890784],[0.2883886252954966,57.77009982890784]],"boundaryAng":0,"bay":{"poly":[[37.85546158642499,50.13789115916476],[37.8828228985214,55.048244008951514],[15.35924787015172,55.17374915791548],[15.33188655805531,50.263396308128726]],"ang":-3.1471647641402356,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"矩形1","poly":[[13,3],[37.916521325750374,3],[37.916521325750374,46.304917472572605],[13,46.304917472572605]],"color":"#ea66df","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"8 斜车位","world":{"w":40,"h":58},"grid":1,"start":{"x":27,"y":42,"th1":-1.5778149997247428,"th2":-1.5778149997247428},"boundary":[[0,0],[40,0],[40,58],[0,58]],"boundaryAng":0,"bay":{"poly":[[4.222550225172608,38.317796019212985],[1.2381492883548049,34.69087958818745],[18.38357241683915,20.58280243232147],[21.367973353656954,24.209718863347003]],"ang":-0.6885182161909684,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"矩形1","poly":[[0.918947086007943,43.5070613820418],[15.159781726615531,31.684653292078195],[18.39459395364827,35.5811882169465],[4.153759313040679,47.4035963069101]],"color":"#1eafc2","pattern":"solid","ang":-0.6928724083374161,"solid":true,"label":""},{"name":"矩形1 副本","poly":[[0.9559777523624469,52.81026131278322],[15.196812392970035,40.987853222819616],[18.431624620002772,44.88438814768792],[4.190789979395182,56.706796237651524]],"color":"#1eafc2","pattern":"solid","ang":-0.6928724083374161,"solid":true,"label":""},{"name":"矩形1 副本","poly":[[1.2088620321527443,25.61174393109627],[15.449696672760332,13.789335841132669],[18.68450889979307,17.685870766000974],[4.44367425918548,29.508278855964576]],"color":"#1eafc2","pattern":"solid","ang":-0.6928724083374161,"solid":true,"label":""},{"name":"矩形1 副本","poly":[[1.2664517643861135,15.46981651126884],[15.507286404993701,3.6474084213052382],[18.74209863202644,7.543943346173544],[4.501263991418849,19.366351436137144]],"color":"#1eafc2","pattern":"solid","ang":-0.6928724083374161,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"9 Z形绕行","world":{"w":40,"h":58},"grid":1,"start":{"x":30,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[-0.08343655014045126,-0.5361999484608688],[39.91656344985955,-0.5361999484608688],[39.91656344985955,57.46380005153913],[-0.08343655014045126,57.46380005153913]],"boundaryAng":0,"bay":{"poly":[[6.576682879550084,33.56441414005477],[11.380363501398676,33.56441414005477],[11.380363501398676,55.768093458821596],[6.576682879550084,55.768093458821596]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"障碍物","poly":[[0,16],[18,16],[18,19],[0,19]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"障碍物","poly":[[22,39],[40,39],[40,42],[22,42]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"矩形3","poly":[[13.047849387113466,39.08465560559938],[16.143554676749226,39.08465560559938],[16.143554676749226,55.737415094674496],[13.047849387113466,55.737415094674496]],"color":"#b07cc9","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"矩形3 副本","poly":[[2.0865004773098654,38.95520802464711],[5.182205766945623,38.95520802464711],[5.182205766945623,55.60796751372223],[2.0865004773098654,55.60796751372223]],"color":"#b07cc9","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"10 紧库靠台","world":{"w":40,"h":58},"grid":1,"start":{"x":10,"y":11,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[0,0],[40,0],[40,58],[0,58]],"boundaryAng":0,"bay":{"poly":[[32.495697471145164,2.176684182631851],[37.29937809299375,2.176684182631851],[37.29937809299375,23.52637583529226],[32.495697471145164,23.52637583529226]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"矩形1","poly":[[27.385994792285068,0.5346973252512974],[29.734943303529796,0.5346973252512974],[29.734943303529796,25.395752771170013],[27.385994792285068,25.395752771170013]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"矩形2","poly":[[0.8007726711708596,33.44811141566219],[23.955357951926693,33.44811141566219],[23.955357951926693,36.23024499202316],[0.8007726711708596,36.23024499202316]],"color":"#4caf50","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}}];
 
   // ---------- 多边形几何工具 ----------
   function pointInPoly(px, py, poly) {
@@ -2290,6 +1175,10 @@
   }
 
   function worldBoundary(w, h) { return [[0,0],[w,0],[w,h],[0,h]]; }
+  // 车位停车判定默认配置：
+  //   mode: 'loose'(宽松，末节进车位) | 'strict'(严格，全部车厢进车位) | 'free'(自由，不判定)
+  //   dirCheck: 是否要求朝向（带箭头）；angThresh: 角度阈值(弧度)
+  var JUDGE_DEFAULT = { mode: "loose", dirCheck: false, angThresh: 20 * Math.PI / 180 };
   // 运行时关卡表（多边形格式）；内置关卡转换而来，编辑器导入的自定义关卡会追加其后
   var LEVELS = BUILTIN_LEVELS.map(normalizeLevel);
 
@@ -2302,7 +1191,7 @@
       name: o.name || "自定义关卡",
       start: o.start || { x: w/2, y: 9, th1: -Math.PI/2, th2: -Math.PI/2 },
       world: { w: w, h: h }, boundary: bound, boundaryAng: (typeof o.boundaryAng === "number") ? o.boundaryAng : 0,
-      bay: (o.bay && o.bay.poly && o.bay.poly.length >= 3) ? { poly: o.bay.poly, ang: o.bay.ang || 0 } : null,
+      bay: (o.bay && o.bay.poly && o.bay.poly.length >= 3) ? { poly: o.bay.poly, ang: o.bay.ang || 0, judge: (o.bay.judge && typeof o.bay.judge === "object") ? o.bay.judge : JSON.parse(JSON.stringify(JUDGE_DEFAULT)) } : null,
       objects: normalizeObjects(o),
       viewport: (o.viewport && o.viewport.w > 0 && o.viewport.h > 0) ? o.viewport : null,
       follow: (typeof o.follow === "number") ? o.follow : 1,
@@ -2335,6 +1224,8 @@
   var input = { left: false, right: false, fwd: false, rev: false };
   var wheelDragging = false;   // 方向盘正在被拖动：拖动时键盘转向暂停，松手后键盘(AD/方向键)恢复控制
   var running = false;
+  var bayOK = false;         // 停车判定已合格（车位变色提示中）
+  var bayOKTimer = 0;        // 合格后保持计时（达到阈值后弹出胜利）
   var startTime = 0, elapsed = 0, hits = 0, inCollision = false;
   var flash = 0;
   var hintTimer = 0;
@@ -2358,7 +1249,7 @@
       th: th,
       v: 0, steer: 0
     };
-    hits = 0; inCollision = false; elapsed = 0; flash = 0;
+    hits = 0; inCollision = false; elapsed = 0; flash = 0; bayOK = false; bayOKTimer = 0;
     startTime = performance.now();
   }
 
@@ -2516,15 +1407,36 @@
   }
 
   // ---------- 胜利判定 ----------
+  // 使用 bay.judge 配置：
+  //   mode: 'loose'(宽松，仅末节进车位) | 'strict'(严格，全部车厢进车位) | 'free'(自由，不判定)
+  //   dirCheck: 是否要求朝向；angThresh: 角度阈值(弧度)
+  // 角度依据：各节车厢角度偏差平均值
   function checkWin() {
     var lvl = LEVELS[curLevel], bay = lvl.bay;
     if (!bay || !bay.poly || bay.poly.length < 3) return false;
+    var j = bay.judge || {};
+    if (j.mode === "free") return false; // 自由模式：不做停车判定
     var units = rigGeom(state);
-    var last = units[units.length - 1]; // 末节（挂车或仅车头）
-    // 末节中心在车位多边形内
-    if (!pointInPoly(last.cx, last.cy, bay.poly)) return false;
-    // 朝向对齐
-    if (Math.abs(angleNorm(last.ang - bay.ang)) > 0.30) return false; // ~17°
+    var n = units.length;
+    var last = units[n - 1]; // 末节（挂车或仅车头）
+    // 进车位判定：宽松=末节中心；严格=所有车厢中心
+    if (j.mode === "strict") {
+      for (var i = 0; i < n; i++) {
+        if (!pointInPoly(units[i].cx, units[i].cy, bay.poly)) return false;
+      }
+    } else {
+      if (!pointInPoly(last.cx, last.cy, bay.poly)) return false;
+    }
+    // 方向判定（可选）：仅当开启方向判定时，用各节车厢角度偏差平均值 需 <= 阈值
+    // 宽松模式默认不判角度；开启「方向判定」后才检查角度
+    if (j.dirCheck) {
+      var thresh = (typeof j.angThresh === "number" && j.angThresh > 0) ? j.angThresh : 0.35;
+      var sum = 0;
+      for (var k = 0; k < n; k++) {
+        sum += Math.abs(angleNorm(units[k].ang - bay.ang));
+      }
+      if (sum / n > thresh) return false;
+    }
     // 速度低
     if (Math.abs(state.v) > 0.7) return false;
     // 车头与末节尾端在车位中心两侧（确认是倒进来的，而非开进去的）
@@ -2701,29 +1613,46 @@
     }
   }
 
+  // 判定模式样式：颜色 + 纹样(虚线) 区分；宽松黄、严格橙、自由青
+  function bayStyle(bay) {
+    var j = bay.judge || {};
+    var mode = j.mode || "loose";
+    var ok = bayOK;
+    if (mode === "strict") return ok ? { c: "#2ecc71", dash: [6, 5], label: "严格" } : { c: "#ff9f43", dash: [6, 5], label: "严格" };
+    if (mode === "free") return ok ? { c: "#2ecc71", dash: [18, 9], label: "自由" } : { c: "#5ac8fa", dash: [18, 9], label: "自由" };
+    return ok ? { c: "#2ecc71", dash: [10, 8], label: "宽松" } : { c: "#ffd24a", dash: [10, 8], label: "宽松" };
+  }
   function drawBay() {
     var bay = LEVELS[curLevel].bay;
     if (!bay || !bay.poly) return;
     var poly = bay.poly;
+    var st = bayStyle(bay);
+    var c = st.c;
     ctx.save();
     ctx.beginPath(); polyPathScreen(poly);
-    ctx.fillStyle = "rgba(255,210,74,0.10)"; ctx.fill();
-    ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = bayOK ? "rgba(46,204,113,0.16)" : "rgba(255,210,74,0.10)";
+    ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = bayOK ? 4 : 3; ctx.setLineDash(st.dash); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
-    // 朝向箭头（质心沿 ang）
-    var cen = centroid(poly);
-    var cs = W2S(cen.x, cen.y);
-    var ex = cs.x + Math.cos(bay.ang) * 22, ey = cs.y + Math.sin(bay.ang) * 22;
-    ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(cs.x, cs.y); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(ex, ey);
-    ctx.lineTo(ex - 7 * Math.cos(bay.ang - 0.4), ey - 7 * Math.sin(bay.ang - 0.4));
-    ctx.lineTo(ex - 7 * Math.cos(bay.ang + 0.4), ey - 7 * Math.sin(bay.ang + 0.4));
-    ctx.closePath(); ctx.fillStyle = "#ffd24a"; ctx.fill();
+    // 方向判定开启或合格时显示朝向箭头（质心沿 ang）
+    var j = bay.judge || {};
+    if (j.dirCheck || bayOK) {
+      var cen = centroid(poly);
+      var cs = W2S(cen.x, cen.y);
+      var ex = cs.x + Math.cos(bay.ang) * 22, ey = cs.y + Math.sin(bay.ang) * 22;
+      ctx.strokeStyle = c; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(cs.x, cs.y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - 7 * Math.cos(bay.ang - 0.4), ey - 7 * Math.sin(bay.ang - 0.4));
+      ctx.lineTo(ex - 7 * Math.cos(bay.ang + 0.4), ey - 7 * Math.sin(bay.ang + 0.4));
+      ctx.closePath(); ctx.fillStyle = c; ctx.fill();
+    }
     // 中心标记
-    ctx.fillStyle = "rgba(255,210,74,0.5)";
-    ctx.beginPath(); ctx.arc(cs.x, cs.y, 4, 0, 7); ctx.fill();
+    var cc = centroid(poly);
+    var cs2 = W2S(cc.x, cc.y);
+    ctx.fillStyle = bayOK ? "rgba(46,204,113,0.7)" : "rgba(255,210,74,0.5)";
+    ctx.beginPath(); ctx.arc(cs2.x, cs2.y, 4, 0, 7); ctx.fill();
   }
 
   function hexA(hex, a) {
@@ -2952,7 +1881,13 @@
       followCamera(dt);   // 车靠近视口边缘时自动平移跟随
       elapsed = (now - startTime) / 1000;
       if (flash > 0) flash = Math.max(0, flash - dt * 2);
-      if (checkWin()) win();
+      // 判定合格：车位变色保持 1s 后再弹出胜利提示
+      if (checkWin()) {
+        bayOK = true; bayOKTimer += dt;
+        if (bayOKTimer >= 1) win();
+      } else {
+        bayOK = false; bayOKTimer = 0;
+      }
       updateHUD();
     }
     draw();
@@ -3463,6 +2398,47 @@
 
   document.getElementById("gBResetTop").addEventListener("click", function(){ if (running) resetState(); });
 
+  // 运行中动态修改停车判定
+  var gJudgePanel = document.getElementById("gJudgePanel");
+  var gLiveMode = document.getElementById("gLiveMode");
+  var gLiveDir = document.getElementById("gLiveDir");
+  var gLiveTh = document.getElementById("gLiveTh");
+  function liveJudge() {
+    var bay = LEVELS[curLevel] && LEVELS[curLevel].bay;
+    if (!bay) return null;
+    if (!bay.judge) bay.judge = JSON.parse(JSON.stringify(JUDGE_DEFAULT));
+    return bay.judge;
+  }
+  function fillJudgePanel() {
+    var j = liveJudge(); if (!j) return;
+    gLiveMode.value = j.mode || "loose";
+    gLiveDir.checked = !!j.dirCheck;
+    gLiveTh.value = Math.round((j.angThresh || 0.35) * 180 / Math.PI);
+  }
+  document.getElementById("gJudgeBtn").addEventListener("click", function () {
+    if (!LEVELS[curLevel] || !LEVELS[curLevel].bay) { showHint("当前关卡没有车位，无需判定"); return; }
+    // toggle：开着则关闭，关着则打开并载入当前配置
+    if (!gJudgePanel.classList.contains("hidden")) { gJudgePanel.classList.add("hidden"); return; }
+    fillJudgePanel();
+    gJudgePanel.classList.remove("hidden");
+  });
+  // 修改实时生效
+  gLiveMode.addEventListener("change", function () { var j = liveJudge(); if (j) { j.mode = this.value; bayOK = false; bayOKTimer = 0; } });
+  gLiveDir.addEventListener("change", function () { var j = liveJudge(); if (j) { j.dirCheck = this.checked; bayOK = false; bayOKTimer = 0; } });
+  gLiveTh.addEventListener("change", function () {
+    var j = liveJudge(); if (!j) return;
+    var v = parseFloat(this.value); if (!isNaN(v)) j.angThresh = Math.max(1, Math.min(85, v)) * Math.PI / 180;
+    bayOK = false; bayOKTimer = 0;
+  });
+  document.getElementById("gJudgeClose").addEventListener("click", function () { gJudgePanel.classList.add("hidden"); });
+  // 关卡默认：应用关卡定义的判定配置
+  document.getElementById("gJudgeReset").addEventListener("click", function () {
+    var j = liveJudge(); if (!j || !levelJudgeOrig) { showHint("当前关卡没有定义判定配置"); return; }
+    j.mode = levelJudgeOrig.mode; j.dirCheck = levelJudgeOrig.dirCheck; j.angThresh = levelJudgeOrig.angThresh;
+    bayOK = false; bayOKTimer = 0;
+    fillJudgePanel();
+  });
+
   // 限速滑动条：实时控制最高速度（倒车限速 = 前进的 65%）
   var speedSlider = document.getElementById("gSpeedSlider");
   var hSpeedLimit = document.getElementById("gHSpeedLimit");
@@ -3490,8 +2466,11 @@
 
   // 关卡选择
   var levelSel = document.getElementById("gLevelSel");
+  var levelJudgeOrig = null;   // 关卡定义的原始判定配置（用于「关卡默认」按钮）
   function selectLevel(i) {
     curLevel = i;
+    var bj = LEVELS[i] && LEVELS[i].bay;
+    levelJudgeOrig = (bj && bj.judge) ? JSON.parse(JSON.stringify(bj.judge)) : null;
     Array.prototype.forEach.call(levelSel.children, function(c, idx){ c.classList.toggle("sel", idx === i); });
   }
   function addLevelCard(i) {
@@ -4080,11 +3059,41 @@
   } catch (e) {}
 
   function startGame() {
+    applyJudgeOverride();   // 应用游戏内停车判定设置（沿用关卡或自定义）
     resetState();
     running = true;
     document.getElementById("gOverlay").classList.add("hidden");
     showHint("按住「倒车」慢慢来，蓝色虚线是挂车轨迹");
   }
+  // 游戏内动态修改停车判定：沿用关卡定义 或 自定义覆盖
+  function applyJudgeOverride() {
+    var bay = LEVELS[curLevel] && LEVELS[curLevel].bay;
+    if (!bay) return;
+    var src = (document.querySelector('input[name="judgeSrc"]:checked') || {}).value;
+    if (src !== "custom") { if (!bay.judge) bay.judge = JSON.parse(JSON.stringify(JUDGE_DEFAULT)); return; }
+    var mode = document.getElementById("gJudgeMode").value;
+    var dir = document.getElementById("gJudgeDir").checked;
+    var th = parseFloat(document.getElementById("gJudgeTh").value);
+    bay.judge = {
+      mode: mode,
+      dirCheck: dir,
+      angThresh: (isNaN(th) ? 20 : Math.max(1, Math.min(85, th))) * Math.PI / 180
+    };
+  }
+  // 判定来源切换：自定义时启用控件，沿用关卡时禁用
+  function initJudgeControls() {
+    var radios = document.querySelectorAll('input[name="judgeSrc"]');
+    var modeEl = document.getElementById("gJudgeMode");
+    var dirEl = document.getElementById("gJudgeDir");
+    var thEl = document.getElementById("gJudgeTh");
+    function sync() {
+      var custom = (document.querySelector('input[name="judgeSrc"]:checked') || {}).value === "custom";
+      modeEl.disabled = !custom; dirEl.disabled = !custom; thEl.disabled = !custom;
+    }
+    radios.forEach(function (r) { r.addEventListener("change", sync); });
+    sync();
+  }
+  initJudgeControls();
   document.getElementById("gStartBtn").addEventListener("click", function(){ exitDelMode(); exitExportMode(); startGame(); });
   document.getElementById("gHomeBtn").addEventListener("click", function(){
     document.getElementById("gWinPanel").style.display = "none";
@@ -4272,6 +3281,8 @@
     { id: "solid", name: "实心" },
     { id: "none", name: "无填充" }
   ];
+  // 车位停车判定默认配置：mode 宽松/严格/自由；dirCheck 是否要求朝向；angThresh 角度阈值(弧度)
+  var JUDGE_DEFAULT = { mode: "loose", dirCheck: false, angThresh: 20 * Math.PI / 180 };
 
   // ---------- 关卡数据 ----------
   function emptyState() {
@@ -4634,27 +3645,38 @@
 
   function drawBay(bay) {
     var poly = bay.poly;
+    var j = bay.judge || {};
+    var mode = j.mode || "loose";
+    var col = mode === "strict" ? "#ff9f43" : (mode === "free" ? "#5ac8fa" : "#ffd24a");
+    var dash = mode === "strict" ? [6, 5] : (mode === "free" ? [18, 9] : [10, 8]);
     ctx.save();
-    ctx.setLineDash([8, 6]);
-    fillPoly(poly, "rgba(255,210,74,0.12)");
-    strokePoly(poly, "#ffd24a", 3);
+    ctx.setLineDash(dash);
+    fillPoly(poly, hexA(col, 0.12));
+    strokePoly(poly, col, 3);
     ctx.setLineDash([]);
     var cx = 0, cy = 0; poly.forEach(function (q) { cx += q[0]; cy += q[1]; });
     cx /= poly.length; cy /= poly.length;
     var c = toScreen(cx, cy);
     var a = bay.ang;
-    var ex = c.x + Math.cos(a) * 24, ey = c.y + Math.sin(a) * 24;
-    ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(ex, ey);
-    ctx.lineTo(ex - 7 * Math.cos(a - 0.4), ey - 7 * Math.sin(a - 0.4));
-    ctx.lineTo(ex - 7 * Math.cos(a + 0.4), ey - 7 * Math.sin(a + 0.4));
-    ctx.closePath(); ctx.fillStyle = "#ffd24a"; ctx.fill();
-    // 停车方向标签
+    // 方向判定开启时显示箭头
+    if (j.dirCheck) {
+      var ex = c.x + Math.cos(a) * 24, ey = c.y + Math.sin(a) * 24;
+      ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - 7 * Math.cos(a - 0.4), ey - 7 * Math.sin(a - 0.4));
+      ctx.lineTo(ex - 7 * Math.cos(a + 0.4), ey - 7 * Math.sin(a + 0.4));
+      ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+      // 停车方向标签
+      ctx.font = "bold 11px sans-serif"; ctx.textAlign = "left";
+      ctx.fillStyle = col;
+      ctx.fillText("停车方向", ex + 5, ey + 4);
+    }
+    // 判定模式标签
     ctx.font = "bold 11px sans-serif"; ctx.textAlign = "left";
-    ctx.fillStyle = "#ffd24a";
-    ctx.fillText("停车方向", ex + 5, ey + 4);
+    ctx.fillStyle = col;
+    ctx.fillText(mode === "strict" ? "严格" : (mode === "free" ? "自由" : "宽松"), c.x + 8, c.y + 8);
     ctx.restore();
   }
 
@@ -5262,9 +4284,9 @@
           selected = { type: "boundary" };
           setMsg("已创建矩形外框（" + rw.toFixed(1) + "×" + rh.toFixed(1) + "m）");
         } else if (tool === "bay") {
-          state.bay = { poly: [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]], ang: guessAngle([[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]]) };
+          state.bay = { poly: [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]], ang: guessAngle([[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]]), judge: JSON.parse(JSON.stringify(JUDGE_DEFAULT)) };
           selected = { type: "bay" };
-          setMsg("已创建矩形车位（方向自动沿长边）");
+          setMsg("已创建矩形车位（方向自动沿长边），可配置判定");
         } else {
           var rn = "矩形" + (state.objects.length + 1);
           state.objects.push({ name: rn, poly: [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]],
@@ -5286,7 +4308,7 @@
             selected = { type: "boundary" };
             setMsg("已创建圆形外框（半径 " + r.toFixed(1) + "m）");
           } else if (tool === "bay") {
-            state.bay = { poly: cpoly, ang: 0 };
+            state.bay = { poly: cpoly, ang: 0, judge: JSON.parse(JSON.stringify(JUDGE_DEFAULT)) };
             selected = { type: "bay" };
             setMsg("已创建圆形车位（朝向默认 0°，可在属性改）");
           } else {
@@ -5334,9 +4356,9 @@
       selected = { type: "boundary" };
       setMsg("外框已闭合（" + d.pts.length + " 顶点）");
     } else if (d.tool === "bay") {
-      state.bay = { poly: d.pts.slice(), ang: guessAngle(d.pts) };
+      state.bay = { poly: d.pts.slice(), ang: guessAngle(d.pts), judge: JSON.parse(JSON.stringify(JUDGE_DEFAULT)) };
       selected = { type: "bay" };
-      setMsg("车位已闭合（" + d.pts.length + " 顶点）");
+      setMsg("车位已闭合（" + d.pts.length + " 顶点），可配置判定");
     } else if (d.tool === "object") {
       var name = "物体" + (state.objects.length + 1);
       var o = { name: name, poly: d.pts.slice(), color: OBJECT_COLORS[state.objects.length % OBJECT_COLORS.length], pattern: "hatch", ang: 0, solid: true, label: "" };
@@ -5489,7 +4511,18 @@
         '<button class="tbtn warn" id="pDelete" style="width:100%">删除该物体</button>';
     } else if (selected.type === "bay" && state.bay) {
       var bc = centroid(state.bay.poly);
-      h = row("朝向", '<input type="number" id="pBayAng" value="' + Math.round(state.bay.ang * 180 / Math.PI) + '" step="5"> <span style="color:#8b97a3">°</span>') +
+      if (!state.bay.judge) state.bay.judge = JSON.parse(JSON.stringify(JUDGE_DEFAULT));
+      var bj = state.bay.judge;
+      h = '<div class="prop-title" style="color:#ffb84a;margin:6px 0 4px;font-size:12px">⚑ 停车判定配置</div>' +
+        row("判定模式", '<select id="pBayMode" style="flex:1">' +
+          '<option value="loose"' + (bj.mode === "loose" ? " selected" : "") + '>宽松（仅末节进车位）</option>' +
+          '<option value="strict"' + (bj.mode === "strict" ? " selected" : "") + '>严格（全部车厢进车位）</option>' +
+          '<option value="free"' + (bj.mode === "free" ? " selected" : "") + '>自由（不判定）</option></select>') +
+        row("方向判定", '<label style="display:flex;align-items:center;gap:6px;flex:1"><input type="checkbox" id="pBayDir"' + (bj.dirCheck ? " checked" : "") + '><span style="color:#8b97a3;font-size:12px">要求朝向（显示箭头）</span></label>') +
+        row("角度阈值", '<input type="number" id="pBayTh" value="' + Math.round(bj.angThresh * 180 / Math.PI) + '" step="1" min="1" max="85"> <span style="color:#8b97a3">°</span>') +
+        '<div class="prop-note" style="color:#ffb84a">严格：所有车厢中心都进车位；自由：不判定用于练习。合格后车位变绿保持2s再判定成功。</div>' +
+        '<div class="prop-sep"></div>' +
+        row("朝向", '<input type="number" id="pBayAng" value="' + Math.round(state.bay.ang * 180 / Math.PI) + '" step="5"> <span style="color:#8b97a3">°</span>') +
         '<div class="prop-note">默认沿车位最长边（绘制时自动判定），可在此独立修改；也可用黄色旋转手柄拖动</div>' +
         '<div class="prop-note">顶点 ' + state.bay.poly.length + "　中心 " + bc.x.toFixed(1) + ", " + bc.y.toFixed(1) + "</div>" +
         '<button class="tbtn warn" id="pDelete" style="width:100%">删除车位</button>';
@@ -5550,6 +4583,21 @@
     var pBayAng = document.getElementById("pBayAng");
     if (pBayAng) pBayAng.addEventListener("change", function () {
       var v = parseFloat(this.value); if (!isNaN(v)) state.bay.ang = v * Math.PI / 180; refreshAll();
+    });
+    var pBayMode = document.getElementById("pBayMode");
+    if (pBayMode) pBayMode.addEventListener("change", function () {
+      if (!state.bay.judge) state.bay.judge = JSON.parse(JSON.stringify(JUDGE_DEFAULT));
+      state.bay.judge.mode = this.value; refreshAll();
+    });
+    var pBayDir = document.getElementById("pBayDir");
+    if (pBayDir) pBayDir.addEventListener("change", function () {
+      if (!state.bay.judge) state.bay.judge = JSON.parse(JSON.stringify(JUDGE_DEFAULT));
+      state.bay.judge.dirCheck = this.checked; refreshAll();
+    });
+    var pBayTh = document.getElementById("pBayTh");
+    if (pBayTh) pBayTh.addEventListener("change", function () {
+      if (!state.bay.judge) state.bay.judge = JSON.parse(JSON.stringify(JUDGE_DEFAULT));
+      var v = parseFloat(this.value); if (!isNaN(v)) state.bay.judge.angThresh = Math.max(0.0175, Math.min(1.4835, v * Math.PI / 180)); refreshAll();
     });
     var pSX = document.getElementById("pSX");
     if (pSX) pSX.addEventListener("change", function () { var v = parseFloat(this.value); if (!isNaN(v)) state.start.x = v; refreshAll(); });
@@ -5741,1171 +4789,7 @@
     document.getElementById("importModal").classList.add("hidden");
   }
   // ---------- 内置关卡（多边形 schema，编辑器导出格式，可直接编辑）----------
-  var BUILTIN_LEVELS = [
-  {
-    "name": "1 直线入库",
-    "start": {
-      "x": 20,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          17,
-          56
-        ],
-        [
-          17,
-          38
-        ],
-        [
-          23,
-          38
-        ],
-        [
-          23,
-          56
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "2 侧方位移",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 26,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          10,
-          56
-        ],
-        [
-          10,
-          38
-        ],
-        [
-          16,
-          38
-        ],
-        [
-          16,
-          56
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "3 夹巷偏移",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 21,
-      "y": 9,
-      "th1": -1.4899352871748168,
-      "th2": -1.4899352871748168
-    },
-    "boundary": [
-      [
-        0.5389023909378068,
-        1.008641575150211
-      ],
-      [
-        40.53890239093781,
-        1.008641575150211
-      ],
-      [
-        40.53890239093781,
-        59.00864157515021
-      ],
-      [
-        0.5389023909378068,
-        59.00864157515021
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          18.151684420893424,
-          57.45796084942331
-        ],
-        [
-          18.151684420893424,
-          38.1039902052206
-        ],
-        [
-          22.660990909511014,
-          38.1039902052206
-        ],
-        [
-          22.660990909511014,
-          57.45796084942331
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            14,
-            14
-          ],
-          [
-            17,
-            14
-          ],
-          [
-            17,
-            58
-          ],
-          [
-            14,
-            58
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            24,
-            14
-          ],
-          [
-            27,
-            14
-          ],
-          [
-            27,
-            58
-          ],
-          [
-            24,
-            58
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "4 锥桶门",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 20,
-      "y": 9,
-      "th1": -1.6710431876850904,
-      "th2": -1.6710431876850904
-    },
-    "boundary": [
-      [
-        -0.11311340297266526,
-        1.0720831969755942
-      ],
-      [
-        39.88688659702734,
-        1.0720831969755942
-      ],
-      [
-        39.88688659702734,
-        59.0720831969756
-      ],
-      [
-        -0.11311340297266526,
-        59.0720831969756
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          17.272799217429817,
-          57.16109567770879
-        ],
-        [
-          17.272799217429817,
-          37.48634066861069
-        ],
-        [
-          22.71869686642872,
-          37.48634066861069
-        ],
-        [
-          22.71869686642872,
-          57.16109567770879
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            15.6,
-            30.4
-          ],
-          [
-            16.8,
-            30.4
-          ],
-          [
-            16.8,
-            31.599999999999998
-          ],
-          [
-            15.6,
-            31.599999999999998
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            23.2,
-            30.4
-          ],
-          [
-            24.4,
-            30.4
-          ],
-          [
-            24.4,
-            31.599999999999998
-          ],
-          [
-            23.2,
-            31.599999999999998
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "障碍物 副本",
-        "poly": [
-          [
-            15.563075800969889,
-            22.672358907751164
-          ],
-          [
-            16.763075800969887,
-            22.672358907751164
-          ],
-          [
-            16.763075800969887,
-            23.87235890775116
-          ],
-          [
-            15.563075800969889,
-            23.87235890775116
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "5 偏位避障",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 27,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0.26212502236635515,
-        0.4845774347245353
-      ],
-      [
-        40.262125022366355,
-        0.4845774347245353
-      ],
-      [
-        40.262125022366355,
-        58.484577434724535
-      ],
-      [
-        0.26212502236635515,
-        58.484577434724535
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          7.233731661079453,
-          56.71103535145637
-        ],
-        [
-          7.233731661079453,
-          37.62525697569748
-        ],
-        [
-          12.421491506694387,
-          37.62525697569748
-        ],
-        [
-          12.421491506694387,
-          56.71103535145637
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            19.417299810727442,
-            20.992983246494475
-          ],
-          [
-            21.917299810727442,
-            20.992983246494475
-          ],
-          [
-            21.917299810727442,
-            50.992983246494475
-          ],
-          [
-            19.417299810727442,
-            50.992983246494475
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "6 直角靠台(左)",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 32,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          1.9528316248203856,
-          51.256080401590296
-        ],
-        [
-          22.861248202076453,
-          51.06857176628564
-        ],
-        [
-          22.903082147616573,
-          55.733325253515694
-        ],
-        [
-          1.9946655703605074,
-          55.92083388882036
-        ]
-      ],
-      "ang": -0.008967853110925683
-    },
-    "objects": [
-      {
-        "name": "矩形1",
-        "poly": [
-          [
-            1.365248288239549,
-            1.149557494453731
-          ],
-          [
-            24.722393196228417,
-            1.149557494453731
-          ],
-          [
-            24.722393196228417,
-            48.42260051816087
-          ],
-          [
-            1.365248288239549,
-            48.42260051816087
-          ]
-        ],
-        "color": "#36b1dd",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "7 直角靠台(右)",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 6,
-      "y": 11,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0.2883886252954966,
-        -0.22990017109215977
-      ],
-      [
-        40.2883886252955,
-        -0.22990017109215977
-      ],
-      [
-        40.2883886252955,
-        57.77009982890784
-      ],
-      [
-        0.2883886252954966,
-        57.77009982890784
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          38.91235831487179,
-          50.08021620865935
-        ],
-        [
-          38.91301571108768,
-          54.97158075282998
-        ],
-        [
-          19.527223008286136,
-          54.974186190770595
-        ],
-        [
-          19.526565612070243,
-          50.08282164659997
-        ]
-      ],
-      "ang": -3.1417270529390935
-    },
-    "objects": [
-      {
-        "name": "矩形1",
-        "poly": [
-          [
-            13,
-            3
-          ],
-          [
-            37.916521325750374,
-            3
-          ],
-          [
-            37.916521325750374,
-            46.304917472572605
-          ],
-          [
-            13,
-            46.304917472572605
-          ]
-        ],
-        "color": "#ea66df",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "8 斜车位",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 27,
-      "y": 42,
-      "th1": -1.5778149997247428,
-      "th2": -1.5778149997247428
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          4.667339171761052,
-          37.95795202194507
-        ],
-        [
-          1.637661567028652,
-          34.138753175471095
-        ],
-        [
-          16.787805594494543,
-          22.120512200440366
-        ],
-        [
-          19.81748319922695,
-          25.939711046914347
-        ]
-      ],
-      "ang": -0.6706272836335891
-    },
-    "objects": [
-      {
-        "name": "矩形1",
-        "poly": [
-          [
-            0.918947086007943,
-            43.5070613820418
-          ],
-          [
-            15.159781726615531,
-            31.684653292078195
-          ],
-          [
-            18.39459395364827,
-            35.5811882169465
-          ],
-          [
-            4.153759313040679,
-            47.4035963069101
-          ]
-        ],
-        "color": "#1eafc2",
-        "pattern": "solid",
-        "ang": -0.6928724083374161,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "矩形1 副本",
-        "poly": [
-          [
-            0.9559777523624469,
-            52.81026131278322
-          ],
-          [
-            15.196812392970035,
-            40.987853222819616
-          ],
-          [
-            18.431624620002772,
-            44.88438814768792
-          ],
-          [
-            4.190789979395182,
-            56.706796237651524
-          ]
-        ],
-        "color": "#1eafc2",
-        "pattern": "solid",
-        "ang": -0.6928724083374161,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "矩形1 副本",
-        "poly": [
-          [
-            1.2088620321527443,
-            25.61174393109627
-          ],
-          [
-            15.449696672760332,
-            13.789335841132669
-          ],
-          [
-            18.68450889979307,
-            17.685870766000974
-          ],
-          [
-            4.44367425918548,
-            29.508278855964576
-          ]
-        ],
-        "color": "#1eafc2",
-        "pattern": "solid",
-        "ang": -0.6928724083374161,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "矩形1 副本",
-        "poly": [
-          [
-            1.2664517643861135,
-            15.46981651126884
-          ],
-          [
-            15.507286404993701,
-            3.6474084213052382
-          ],
-          [
-            18.74209863202644,
-            7.543943346173544
-          ],
-          [
-            4.501263991418849,
-            19.366351436137144
-          ]
-        ],
-        "color": "#1eafc2",
-        "pattern": "solid",
-        "ang": -0.6928724083374161,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "9 Z形绕行",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 30,
-      "y": 9,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          7.3191024330699115,
-          56.33065352461303
-        ],
-        [
-          7.3191024330699115,
-          37.47232137541165
-        ],
-        [
-          12.486612911843427,
-          37.47232137541165
-        ],
-        [
-          12.486612911843427,
-          56.33065352461303
-        ]
-      ],
-      "ang": -1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            0,
-            16
-          ],
-          [
-            18,
-            16
-          ],
-          [
-            18,
-            19
-          ],
-          [
-            0,
-            19
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "障碍物",
-        "poly": [
-          [
-            22,
-            39
-          ],
-          [
-            40,
-            39
-          ],
-          [
-            40,
-            42
-          ],
-          [
-            22,
-            42
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  },
-  {
-    "name": "10 紧库靠台",
-    "world": {
-      "w": 40,
-      "h": 58
-    },
-    "grid": 1,
-    "start": {
-      "x": 10,
-      "y": 11,
-      "th1": -1.5707963267948966,
-      "th2": -1.5707963267948966
-    },
-    "boundary": [
-      [
-        0,
-        0
-      ],
-      [
-        40,
-        0
-      ],
-      [
-        40,
-        58
-      ],
-      [
-        0,
-        58
-      ]
-    ],
-    "bay": {
-      "poly": [
-        [
-          31.872105018980037,
-          3.5477832718233433
-        ],
-        [
-          36.609265668777866,
-          3.5477832718233433
-        ],
-        [
-          36.609265668777866,
-          22.687016545667912
-        ],
-        [
-          31.872105018980037,
-          22.687016545667912
-        ]
-      ],
-      "ang": 1.5707963267948966
-    },
-    "objects": [
-      {
-        "name": "矩形1",
-        "poly": [
-          [
-            27.385994792285068,
-            0.5346973252512974
-          ],
-          [
-            29.734943303529796,
-            0.5346973252512974
-          ],
-          [
-            29.734943303529796,
-            25.395752771170013
-          ],
-          [
-            27.385994792285068,
-            25.395752771170013
-          ]
-        ],
-        "color": "#8a93a0",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      },
-      {
-        "name": "矩形2",
-        "poly": [
-          [
-            0.8007726711708596,
-            33.44811141566219
-          ],
-          [
-            23.955357951926693,
-            33.44811141566219
-          ],
-          [
-            23.955357951926693,
-            36.23024499202316
-          ],
-          [
-            0.8007726711708596,
-            36.23024499202316
-          ]
-        ],
-        "color": "#4caf50",
-        "pattern": "hatch",
-        "ang": 0,
-        "solid": true,
-        "label": ""
-      }
-    ],
-    "viewport": null,
-    "follow": 1,
-    "vehicle": {
-      "cab": {
-        "L": 4.1,
-        "d1": 0,
-        "Lf": 6,
-        "w": 2.5,
-        "back": 1.5,
-        "color": "#e23b3b"
-      },
-      "trailer": {
-        "d2": 12,
-        "w": 2.5,
-        "f": 1.5,
-        "br": 2,
-        "color": "#dfe4ea"
-      },
-      "trailers": 1
-    }
-  }
-];
+  var BUILTIN_LEVELS = [{"name":"1 直线入库","world":{"w":40,"h":58},"grid":1,"start":{"x":20,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[-0.48098410532315583,0.28220707002738976],[39.51901589467684,0.28220707002738976],[39.51901589467684,58.28220707002739],[-0.48098410532315583,58.28220707002739]],"boundaryAng":0,"bay":{"poly":[[17.56931642352584,34.997535827446804],[22.372997045374433,34.997535827446804],[22.372997045374433,57.09446668795032],[17.56931642352584,57.09446668795032]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailers":[{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"}]}},{"name":"2 侧方位移","world":{"w":40,"h":58},"grid":1,"start":{"x":26,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[-0.0932541479002289,0.12024276862636896],[39.906745852099775,0.12024276862636896],[39.906745852099775,58.12024276862637],[-0.0932541479002289,58.12024276862637]],"boundaryAng":0,"bay":{"poly":[[6.413493007281307,34.71042647394836],[10.683431337813388,34.71042647394836],[10.683431337813388,56.807357334451886],[6.413493007281307,56.807357334451886]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"3 夹巷偏移","world":{"w":40,"h":58},"grid":1,"start":{"x":21,"y":9,"th1":-1.4899352871748168,"th2":-1.4899352871748168},"boundary":[[0.15256737204758508,0.8494723063407186],[40.152567372047585,0.8494723063407186],[40.152567372047585,58.849472306340715],[0.15256737204758508,58.849472306340715]],"boundaryAng":0,"bay":{"poly":[[18.284456065438,57.881989863242495],[18.284456065438,36.08923808911444],[22.79376255405559,36.08923808911444],[22.79376255405559,57.881989863242495]],"ang":-1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"障碍物","poly":[[14,14],[17,14],[17,58],[14,58]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"障碍物","poly":[[24,14],[27,14],[27,58],[24,58]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"4 锥桶门","world":{"w":40,"h":58},"grid":1,"start":{"x":20,"y":9,"th1":-1.5696903072359742,"th2":-1.5696903072359742},"boundary":[[-0.11311340297266526,1.0720831969755942],[39.88688659702734,1.0720831969755942],[39.88688659702734,59.0720831969756],[-0.11311340297266526,59.0720831969756]],"boundaryAng":0,"bay":{"poly":[[17.20701519662729,35.3517922062411],[21.888611097777776,35.3517922062411],[21.888611097777776,57.629731322060664],[17.20701519662729,57.629731322060664]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"障碍物","poly":[[15.6,30.4],[16.8,30.4],[16.8,31.599999999999998],[15.6,31.599999999999998]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"障碍物","poly":[[23.2,30.4],[24.4,30.4],[24.4,31.599999999999998],[23.2,31.599999999999998]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"障碍物 副本","poly":[[15.563075800969889,22.672358907751164],[16.763075800969887,22.672358907751164],[16.763075800969887,23.87235890775116],[15.563075800969889,23.87235890775116]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"5 偏位避障","world":{"w":40,"h":58},"grid":1,"start":{"x":27,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[0.26212502236635515,0.4845774347245353],[40.262125022366355,0.4845774347245353],[40.262125022366355,58.484577434724535],[0.26212502236635515,58.484577434724535]],"boundaryAng":0,"bay":{"poly":[[5.453356431944883,56.84220067231978],[5.453356431944883,34.794695318695574],[10.641116277559817,34.794695318695574],[10.641116277559817,56.84220067231978]],"ang":-1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"障碍物","poly":[[19.417299810727442,20.992983246494475],[21.917299810727442,20.992983246494475],[21.917299810727442,50.992983246494475],[19.417299810727442,50.992983246494475]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"6 直角靠台(左)","world":{"w":40,"h":58},"grid":1,"start":{"x":32,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[0,0],[40,0],[40,58],[0,58]],"boundaryAng":0,"bay":{"poly":[[1.7589022320143144,55.744505565447795],[1.7239621888880272,51.261206466797944],[23.713476815599172,51.0898338743214],[23.74841685872546,55.57313297297125]],"ang":-0.007793219903886817,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"矩形1","poly":[[1.365248288239549,1.149557494453731],[24.722393196228417,1.149557494453731],[24.722393196228417,48.42260051816087],[1.365248288239549,48.42260051816087]],"color":"#36b1dd","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"7 直角靠台(右)","world":{"w":40,"h":58},"grid":1,"start":{"x":6,"y":11,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[0.2883886252954966,-0.22990017109215977],[40.2883886252955,-0.22990017109215977],[40.2883886252955,57.77009982890784],[0.2883886252954966,57.77009982890784]],"boundaryAng":0,"bay":{"poly":[[37.85546158642499,50.13789115916476],[37.8828228985214,55.048244008951514],[15.35924787015172,55.17374915791548],[15.33188655805531,50.263396308128726]],"ang":-3.1471647641402356,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"矩形1","poly":[[13,3],[37.916521325750374,3],[37.916521325750374,46.304917472572605],[13,46.304917472572605]],"color":"#ea66df","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"8 斜车位","world":{"w":40,"h":58},"grid":1,"start":{"x":27,"y":42,"th1":-1.5778149997247428,"th2":-1.5778149997247428},"boundary":[[0,0],[40,0],[40,58],[0,58]],"boundaryAng":0,"bay":{"poly":[[4.222550225172608,38.317796019212985],[1.2381492883548049,34.69087958818745],[18.38357241683915,20.58280243232147],[21.367973353656954,24.209718863347003]],"ang":-0.6885182161909684,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"矩形1","poly":[[0.918947086007943,43.5070613820418],[15.159781726615531,31.684653292078195],[18.39459395364827,35.5811882169465],[4.153759313040679,47.4035963069101]],"color":"#1eafc2","pattern":"solid","ang":-0.6928724083374161,"solid":true,"label":""},{"name":"矩形1 副本","poly":[[0.9559777523624469,52.81026131278322],[15.196812392970035,40.987853222819616],[18.431624620002772,44.88438814768792],[4.190789979395182,56.706796237651524]],"color":"#1eafc2","pattern":"solid","ang":-0.6928724083374161,"solid":true,"label":""},{"name":"矩形1 副本","poly":[[1.2088620321527443,25.61174393109627],[15.449696672760332,13.789335841132669],[18.68450889979307,17.685870766000974],[4.44367425918548,29.508278855964576]],"color":"#1eafc2","pattern":"solid","ang":-0.6928724083374161,"solid":true,"label":""},{"name":"矩形1 副本","poly":[[1.2664517643861135,15.46981651126884],[15.507286404993701,3.6474084213052382],[18.74209863202644,7.543943346173544],[4.501263991418849,19.366351436137144]],"color":"#1eafc2","pattern":"solid","ang":-0.6928724083374161,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"9 Z形绕行","world":{"w":40,"h":58},"grid":1,"start":{"x":30,"y":9,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[-0.08343655014045126,-0.5361999484608688],[39.91656344985955,-0.5361999484608688],[39.91656344985955,57.46380005153913],[-0.08343655014045126,57.46380005153913]],"boundaryAng":0,"bay":{"poly":[[6.576682879550084,33.56441414005477],[11.380363501398676,33.56441414005477],[11.380363501398676,55.768093458821596],[6.576682879550084,55.768093458821596]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"障碍物","poly":[[0,16],[18,16],[18,19],[0,19]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"障碍物","poly":[[22,39],[40,39],[40,42],[22,42]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"矩形3","poly":[[13.047849387113466,39.08465560559938],[16.143554676749226,39.08465560559938],[16.143554676749226,55.737415094674496],[13.047849387113466,55.737415094674496]],"color":"#b07cc9","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"矩形3 副本","poly":[[2.0865004773098654,38.95520802464711],[5.182205766945623,38.95520802464711],[5.182205766945623,55.60796751372223],[2.0865004773098654,55.60796751372223]],"color":"#b07cc9","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}},{"name":"10 紧库靠台","world":{"w":40,"h":58},"grid":1,"start":{"x":10,"y":11,"th1":-1.5707963267948966,"th2":-1.5707963267948966},"boundary":[[0,0],[40,0],[40,58],[0,58]],"boundaryAng":0,"bay":{"poly":[[32.495697471145164,2.176684182631851],[37.29937809299375,2.176684182631851],[37.29937809299375,23.52637583529226],[32.495697471145164,23.52637583529226]],"ang":1.5707963267948966,"judge":{"mode":"strict","dirCheck":false,"angThresh":0.3490658503988659}},"objects":[{"name":"矩形1","poly":[[27.385994792285068,0.5346973252512974],[29.734943303529796,0.5346973252512974],[29.734943303529796,25.395752771170013],[27.385994792285068,25.395752771170013]],"color":"#8a93a0","pattern":"hatch","ang":0,"solid":true,"label":""},{"name":"矩形2","poly":[[0.8007726711708596,33.44811141566219],[23.955357951926693,33.44811141566219],[23.955357951926693,36.23024499202316],[0.8007726711708596,36.23024499202316]],"color":"#4caf50","pattern":"hatch","ang":0,"solid":true,"label":""}],"viewport":null,"follow":1,"vehicle":{"cab":{"L":4.1,"d1":0,"Lf":6,"w":2.5,"back":1.5,"color":"#e23b3b"},"trailer":{"d2":12,"w":2.5,"f":1.5,"br":2,"color":"#dfe4ea"},"trailers":1}}];
   // 内置矩形关卡 → 编辑器多边形关卡
   // 本地存储里的关卡（游戏导入过的 + 最近测试关卡）
   function localLevels() {
@@ -6946,7 +4830,10 @@
     if (obj.start) s.start = obj.start;
     if (Array.isArray(obj.boundary) && obj.boundary.length >= 3) s.boundary = obj.boundary;
     if (typeof obj.boundaryAng === "number") s.boundaryAng = obj.boundaryAng;
-    if (obj.bay && Array.isArray(obj.bay.poly) && obj.bay.poly.length >= 3) s.bay = obj.bay;
+    if (obj.bay && Array.isArray(obj.bay.poly) && obj.bay.poly.length >= 3) {
+      s.bay = obj.bay;
+      if (!s.bay.judge) s.bay.judge = JSON.parse(JSON.stringify(JUDGE_DEFAULT));
+    }
     if (obj.viewport && obj.viewport.w > 0 && obj.viewport.h > 0) s.viewport = obj.viewport;
     if (typeof obj.follow === "number") s.follow = obj.follow;
     if (obj.vehicle && typeof obj.vehicle === "object") s.vehicle = obj.vehicle;
@@ -6970,7 +4857,7 @@
       try { parent.postMessage({ type: "semi-game-switch" }, "*"); } catch (e) {}
       setMsg("已写入本地存储，正在切换到游戏…");
     } else {
-      window.open("半挂车倒车模拟_v2.3.html", "_blank");
+      window.open("半挂车倒车模拟_v2.4.html", "_blank");
       setMsg("已写入本地存储并打开游戏");
     }
   }
