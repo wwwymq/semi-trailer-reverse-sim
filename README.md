@@ -8,6 +8,7 @@
 |---|---|
 | `半挂车倒车模拟_v2.4.html` | **唯一交付物**：游戏 + 编辑器同页切换（单文件，移动端优先） |
 | `关卡/*.json` | 内置 10 关（用户精调版）+ 自定义关卡导出样例 |
+| `sync_levels.py` | **默认关卡导入/导出工具**：在 HTML 两处 `BUILTIN_LEVELS` 与 `关卡/*.json` 之间双向同步（见「开发与验证流程」）。关卡数不硬编码，取 `BUILTIN_LEVELS.length` / 目录文件数 |
 
 > 注：原 `半挂车倒车模拟_v1.0.html`（独立游戏版）、`editor.html`（独立编辑器版）、`半挂倒车模拟.html`（旧版）已停用删除，不再维护；所有功能统一由本文件承载。
 
@@ -72,6 +73,13 @@
 
 单文件维护：游戏与编辑器同页（游戏段 `g` 前缀、编辑器段 `e` 前缀），直接在 `半挂车倒车模拟_v2.4.html` 内维护。每次改动 git 提交。
 
+**默认关卡同步工具 `sync_levels.py`**（Python 3.6+，标准库即可）：
+```bash
+python sync_levels.py export   # 从 HTML 的 BUILTIN_LEVELS 导出 → 关卡/N_名称.json（关卡数取 BUILTIN_LEVELS.length，不硬编码）
+python sync_levels.py import   # 从 关卡/*.json（按数字前缀排序）回写 HTML 两处 BUILTIN_LEVELS（关卡数取目录文件数）
+```
+改动 `关卡/*.json` 后跑 `import` 重新同步 HTML；改动内置关卡想导出时跑 `export`。脚本内置替换后校验（解析断言长度一致、全为对象），防止写坏。
+
 验证三层：
 1. node 提取全部 `<script>` 块做 `new Function()` 语法检查
 2. node 运行时测试：游戏/编辑器逻辑均在 IIFE 内，无法外部直调 —— 提取 `<script>` 源码，在最后一个 `})();` 前注入测试块（可访问 IIFE 内部函数/变量），配 DOM/canvas/localStorage 桩（Proxy 全 no-op ctx、getElementById 缓存同元素），`new Function(...)` 注入桩后执行，断言结果写回 `window.__TEST_RESULTS__`
@@ -80,12 +88,8 @@
 ## 调试经验 / 易踩的坑
 
 - **数据三处副本，必须同步**：默认车辆几何参数分散在 4 个位置——游戏段 `DEFAULT_VEHICLE`、`TR/TL` 兼容层、编辑器段 `DEFAULT_VEHICLE`、`TR/TL` 兼容层。任何默认值改动要四处一起改（或抽成单源）。挂车几何 = `d2 + f + br`（铰接点→后轴 + 前悬 + 后悬），调长时**总长守恒**（减 `d2` 必加 `br`）。
-- **关卡数据两处真相**：`关卡/*.json` 是磁盘真相，但主页与挑战关用的是 HTML 内硬编码的两处 `BUILTIN_LEVELS`（游戏段 / 编辑器段各一）。改 JSON 后**必须用脚本把 `BUILTIN_LEVELS` 重新同步**（见下），否则运行时仍是旧值——这是「关卡里定义的还是旧参数」的根因。
-  ```python
-  # 同步脚本思路：读取 关卡/内置*.json（按名排序）→ json.dumps(indent=2) →
-  # re.sub(r'var BUILTIN_LEVELS = \[.*?\];\n', 新块, html, count=2, flags=DOTALL)
-  # 数组内部字符串不含 "];"，非贪婪匹配安全
-  ```
+- **关卡数据两处真相**：`关卡/*.json` 是磁盘真相，但主页与挑战关用的是 HTML 内硬编码的两处 `BUILTIN_LEVELS`（游戏段 / 编辑器段各一）。改 JSON 后**必须用 `sync_levels.py import` 重新同步**，否则运行时仍是旧值——这是「关卡里定义的还是旧参数」的根因。
+  - **致命坑**：同步脚本替换时若把定位 marker `var BUILTIN_LEVELS = [`（含 `[`）与数组字符串（以 `[` 开头）直接拼接，会生成 `[[...]]` 双重嵌套 → `BUILTIN_LEVELS.forEach` 只遍历 1 项、`LEVELS` 只生成 1 个无效关、编辑器看不到内置关。**正确做法**：`replacement = "var BUILTIN_LEVELS = " + array_json + ";"`（marker 不含 `[`），替换后 `json.loads` 校验长度。`sync_levels.py` 已内置该修复 + 校验。
 - **输入填充优先 DOM 旧值会覆盖新状态**：「恢复默认 / 继承全局」调用 `rebuild*TrailerFields` 时，挂车字段取 `old[i] || TRAILERS[i]`，其中 `old` 从当前 DOM 输入框读旧值，会**优先于**新默认 → 旧值残留。修复：填充输入时加 `forceDefault` 参数，忽略 DOM 旧值（`fillVehicleInputs(true)` / `rebuildEVehTrailerFields(true)`）。
 - **编辑器↔游戏切换的来源标记**：`gameBridge.onActivate(opt)` 按 `opt.fromEditor` / `opt.reloadCustom` / `opt.cancel` 区分三种进入来源，决定「开玩」还是「回主页」。三者混淆会导致「测试进游戏↔游戏返回编辑↔编辑器返回主页」闭环错乱。任一返回入口都要正确设置 `gCameFromEditor`。
 - **单文件多 script 段作用域**：游戏段为全局脚本、`semiSwitch` 在末尾，`gameBridge` 须在 `semiSwitch` 调用前已定义（变量提升只管声明，不管赋值时机）。

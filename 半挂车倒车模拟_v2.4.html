@@ -663,25 +663,14 @@
       <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="vehSrc" value="level">关卡定义</label>
       <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="vehSrc" value="global">全局定义</label>
     </div>
-    <div style="margin-top:10px; display:flex; align-items:center; justify-content:center; gap:16px; flex-wrap:wrap; font-size:13px; color:#cdd6df;">
-      <span>停车判定</span>
-      <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="judgeSrc" value="level" checked>沿用关卡</label>
-      <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="judgeSrc" value="custom">自定义</label>
-      <select id="gJudgeMode" disabled style="padding:3px 6px;border-radius:6px;border:1px solid #2a323c;background:#0f141a;color:#e8edf2;">
-        <option value="loose">宽松</option>
-        <option value="strict">严格</option>
-        <option value="free">自由</option>
-      </select>
-      <label style="display:flex; align-items:center; justify-content:center; gap:5px; cursor:pointer; flex-basis:100%;"><input type="checkbox" id="gJudgeDir" disabled>方向判定（各车厢角度偏差平均值 ≤ 阈值）</label>
-      <label style="display:flex; align-items:center; gap:5px;">阈值<input type="number" id="gJudgeTh" value="20" min="1" max="85" disabled style="width:52px;padding:3px 6px;border-radius:6px;border:1px solid #2a323c;background:#0f141a;color:#e8edf2;">°</label>
-    </div>
+    <button class="start-btn" id="gJudgeStartBtn" style="background:#4a6274;color:#e8edf2;margin-top:8px;">⚖ 停车判定</button>
     <button class="start-btn" id="gNewBtn" style="background:#2f6df0;color:#fff;margin-top:8px;">➕ 新建自定义关卡</button>
     <button class="start-btn mod" id="gModBtn" style="margin-top:8px;">✏️ 修改自定义关卡</button>
-    <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <button class="tbtn" id="gImportBtn" style="flex:1;">📂 导入关卡</button>
-      <button class="tbtn" id="gExportBtn" style="flex:1;">📤 导出关卡</button>
-      <button class="tbtn" id="gExportCancelBtn" style="flex:1;display:none;background:#b03a3a;color:#fff;">✕ 取消</button>
-      <button class="tbtn" id="gDeleteLevelBtn" style="flex:1;">🗑 删除关卡</button>
+    <div style="margin-top:12px; display:flex; gap:8px; align-items:stretch; flex-wrap:wrap;">
+      <button class="tbtn" id="gImportBtn" style="flex:1;min-height:60px;white-space:nowrap;display:flex;align-items:center;justify-content:center;">📂 导入关卡</button>
+      <button class="tbtn" id="gExportBtn" style="flex:1;min-height:60px;white-space:nowrap;display:flex;align-items:center;justify-content:center;">📤 导出关卡</button>
+      <button class="tbtn" id="gExportCancelBtn" style="flex:1;min-height:60px;white-space:nowrap;display:none;align-items:center;justify-content:center;background:#b03a3a;color:#fff;">✕ 取消</button>
+      <button class="tbtn" id="gDeleteLevelBtn" style="flex:1;min-height:60px;white-space:nowrap;display:flex;align-items:center;justify-content:center;">🗑 删除关卡</button>
       <input type="file" id="gFileInput" accept=".json,application/json" style="display:none" />
     </div>
     <div id="gImportMsg" style="font-size:12px;color:#7fd1ff;text-align:center;min-height:18px;margin-top:6px;"></div>
@@ -704,6 +693,40 @@
     <button class="start-btn" id="gExportAsJson" style="background:#2f6df0;color:#fff;">💾 导出为 JSON 文件</button>
     <button class="start-btn mod" id="gExportAsText" style="margin-top:8px;">📋 导出为文本</button>
     <button class="start-btn" id="gExportModeBack" style="background:#3a4452;color:#fff;margin-top:8px;">✕ 取消导出</button>
+  </div>
+
+  <!-- 主页内停车判定设置面板（按钮点击进入） -->
+  <div class="panel" id="gJudgeStartPanel" style="display:none;">
+    <h2>⚖ 停车判定</h2>
+    <p style="font-size:13px;color:#9fb6c9;margin:0 0 12px;">设置本局的停车判定方式（沿用关卡定义 / 自定义）</p>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px; text-align:left;">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px;">
+        <input type="radio" name="judgeSrc" value="level" checked>沿用关卡（关卡自带判定，缺判定回退全局默认）
+      </label>
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px;">
+        <input type="radio" name="judgeSrc" value="custom">自定义（本局用下面配置覆盖当前关卡）
+      </label>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
+      <label style="display:flex; align-items:center; gap:8px; font-size:14px;">
+        <span style="width:80px;flex:none;">判定模式</span>
+        <select id="gJudgeMode" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid #2a323c;background:#232b35;color:#e8edf2;font-size:14px;">
+          <option value="loose">宽松（仅末节进车位）</option>
+          <option value="strict">严格（全部进车位）</option>
+          <option value="free">自由（不判定）</option>
+        </select>
+      </label>
+      <label style="display:flex; align-items:center; gap:8px; font-size:14px;">
+        <input type="checkbox" id="gJudgeDir" style="accent-color:#ffd24a;">方向判定（各车厢角度偏差平均值 ≤ 阈值）
+      </label>
+      <label style="display:flex; align-items:center; gap:8px; font-size:14px;">
+        <span style="width:80px;flex:none;">角度阈值</span>
+        <input type="number" id="gJudgeTh" value="20" min="1" max="85" step="1" style="width:80px;flex:none;padding:5px 6px;border-radius:8px;border:1px solid #2a323c;background:#232b35;color:#e8edf2;font-size:14px;">
+        <span style="color:#8b97a3">°</span>
+      </label>
+    </div>
+    <button class="start-btn" id="gJudgeStartOk" style="background:#2ecc71;color:#04210f;">✓ 完成</button>
+    <button class="start-btn" id="gJudgeStartBack" style="background:#3a4452;color:#fff;margin-top:8px;">✕ 取消</button>
   </div>
 
   <!-- 主页内文本导入/导出面板（非弹窗，直接在主页展开的文本框区域） -->
@@ -1181,6 +1204,7 @@
   var JUDGE_DEFAULT = { mode: "loose", dirCheck: false, angThresh: 20 * Math.PI / 180 };
   // 运行时关卡表（多边形格式）；内置关卡转换而来，编辑器导入的自定义关卡会追加其后
   var LEVELS = BUILTIN_LEVELS.map(normalizeLevel);
+  var BUILTIN_COUNT = BUILTIN_LEVELS.length;   // 内置关卡数（不硬编码）
 
   // 将编辑器导出的 JSON 关卡规范化为多边形关卡
   function normalizeLevel(o) {
@@ -2489,8 +2513,8 @@
       c.textContent = exportSel[i] ? "✓" : "";
       d.appendChild(c);
     }
-    // 修改模式：自定义/导入关卡(索引>=10)右上角显示 ✏️ 角标
-    if (editMode && i >= 10) {
+    // 修改模式：自定义/导入关卡(索引>=内置关数)右上角显示 ✏️ 角标
+    if (editMode && i >= BUILTIN_COUNT) {
       var mx = document.createElement("span");
       mx.className = "delx";
       mx.style.background = "#2f6df0";
@@ -2504,8 +2528,8 @@
       });
       d.appendChild(mx);
     }
-    // 删除模式：自定义/导入关卡(索引>=10)右上角显示 ✕ 角标
-    if (delMode && i >= 10) {
+    // 删除模式：自定义/导入关卡(索引>=内置关数)右上角显示 ✕ 角标
+    if (delMode && i >= BUILTIN_COUNT) {
       var x = document.createElement("span");
       x.className = "delx";
       x.textContent = "✕";
@@ -2517,9 +2541,39 @@
         refreshDelMode();
         selectLevel(curLevel);
         try {
+          // 计算"基名"（去掉形如" (数字)"的重复后缀）以匹配所有副本
+          var base = lv.name.replace(/\s*\(\d+\)\s*$/, "").trim();
           var arr = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]");
-          arr = arr.filter(function (x) { return x.name !== lv.name; });
+          arr = arr.filter(function (x) {
+            if (!x || !x.name) return false;
+            if (x.name === lv.name) return false;
+            var xb = (x.name || "").replace(/\s*\(\d+\)\s*$/, "").trim();
+            if (base && xb === base) return false;
+            return true;
+          });
           localStorage.setItem("ct_saved_levels", JSON.stringify(arr));
+        } catch (e) {}
+        // 若删除的是「最近测试关卡」或同名测试关，一并清除，避免刷新后复活
+        try {
+          var cur = localStorage.getItem("ct_custom_level");
+          if (cur) {
+            var cd = JSON.parse(cur);
+            if (cd) {
+              var cdBase = (cd.name || "").replace(/\s*\(\d+\)\s*$/, "").trim();
+              if (cd.name === lv.name || cdBase === base) localStorage.removeItem("ct_custom_level");
+            }
+          }
+        } catch (e) {}
+        // 修改标记若指向已删关卡，一并清
+        try {
+          var edit = localStorage.getItem("ct_edit_level");
+          if (edit) {
+            var ed = JSON.parse(edit);
+            if (ed && ed.name) {
+              var edBase = (ed.name || "").replace(/\s*\(\d+\)\s*$/, "").trim();
+              if (ed.name === lv.name || edBase === base) localStorage.removeItem("ct_edit_level");
+            }
+          }
         } catch (e) {}
         setImportMsg("已删除关卡：" + lv.name);
       });
@@ -2576,7 +2630,12 @@
   }
   function refreshExportBtn() {
     var n = 0; for (var k in exportSel) if (exportSel[k]) n++;
-    document.getElementById("gExportBtn").textContent = exportMode ? (n ? "✓ 确认导出 (" + n + ")" : "✓ 确认导出") : "📤 导出关卡";
+    var eb = document.getElementById("gExportBtn");
+    eb.textContent = exportMode ? (n ? "✓ 确认导出 (" + n + ")" : "✓ 确认导出") : "📤 导出关卡";
+    // 导出模式：确认导出按钮用绿色
+    eb.style.background = exportMode ? "#2ecc71" : "";
+    eb.style.color = exportMode ? "#04210f" : "";
+    eb.style.fontWeight = exportMode ? "700" : "";
     document.getElementById("gExportCancelBtn").style.display = exportMode ? "flex" : "none";
   }
   function exitExportMode() {
@@ -3094,6 +3153,42 @@
     sync();
   }
   initJudgeControls();
+  // 主页"停车判定"按钮：点击进入对话框；按钮文字显示当前判定概要
+  function getJudgeStartSummary() {
+    var src = (document.querySelector('input[name="judgeSrc"]:checked') || {}).value;
+    if (src !== "custom") return "⚖ 停车判定　沿用关卡";
+    var m = document.getElementById("gJudgeMode").value;
+    var d = document.getElementById("gJudgeDir").checked;
+    var t = document.getElementById("gJudgeTh").value;
+    var mn = m === "loose" ? "宽松" : (m === "strict" ? "严格" : "自由");
+    return "⚖ 停车判定　自定义 · " + mn + (d ? " · 方向" : "") + " · " + t + "°";
+  }
+  function refreshJudgeStartBtn() {
+    var b = document.getElementById("gJudgeStartBtn");
+    if (b) b.textContent = getJudgeStartSummary();
+  }
+  function openJudgeStartPanel() {
+    document.getElementById("gStartPanel").style.display = "none";
+    document.getElementById("gJudgeStartPanel").style.display = "block";
+    initJudgeControls();
+  }
+  function closeJudgeStartPanel() {
+    document.getElementById("gJudgeStartPanel").style.display = "none";
+    document.getElementById("gStartPanel").style.display = "block";
+    refreshJudgeStartBtn();
+  }
+  document.getElementById("gJudgeStartBtn").addEventListener("click", openJudgeStartPanel);
+  document.getElementById("gJudgeStartOk").addEventListener("click", closeJudgeStartPanel);
+  document.getElementById("gJudgeStartBack").addEventListener("click", closeJudgeStartPanel);
+  // 判定控件变化时实时更新主页按钮概要
+  ["gJudgeMode","gJudgeDir","gJudgeTh"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener(el.tagName === "SELECT" || el.type === "number" ? "change" : "change", refreshJudgeStartBtn);
+  });
+  document.querySelectorAll('input[name="judgeSrc"]').forEach(function (r) {
+    r.addEventListener("change", refreshJudgeStartBtn);
+  });
+  refreshJudgeStartBtn();
   document.getElementById("gStartBtn").addEventListener("click", function(){ exitDelMode(); exitExportMode(); startGame(); });
   document.getElementById("gHomeBtn").addEventListener("click", function(){
     document.getElementById("gWinPanel").style.display = "none";
@@ -3144,7 +3239,7 @@
       if (!ct) return;
       var lvl = normalizeLevel(JSON.parse(ct));
       if (!lvl.bay) return;
-      for (var gi = LEVELS.length - 1; gi >= 10; gi--) { if (LEVELS[gi].name === lvl.name) LEVELS.splice(gi, 1); }
+      for (var gi = LEVELS.length - 1; gi >= BUILTIN_COUNT; gi--) { if (LEVELS[gi].name === lvl.name) LEVELS.splice(gi, 1); }
       LEVELS.push(lvl);
       levelSel.innerHTML = "";
       LEVELS.forEach(function(_, j){ addLevelCard(j); });
@@ -3200,7 +3295,7 @@
   }
   var gModBtn = document.getElementById("gModBtn");
   if (gModBtn) gModBtn.addEventListener("click", function(){
-    if (LEVELS.length <= 10) { setImportMsg("还没有自定义关卡，先点「➕ 新建自定义关卡」创建"); return; }
+    if (LEVELS.length <= BUILTIN_COUNT) { setImportMsg("还没有自定义关卡，先点「➕ 新建自定义关卡」创建"); return; }
     exitDelMode(); exitExportMode();
     editMode = !editMode;
     refreshEditMode();
