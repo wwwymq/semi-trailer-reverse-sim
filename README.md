@@ -75,9 +75,10 @@
 
 **默认关卡同步工具 `sync_levels.py`**（Python 3.6+，标准库即可）：
 ```bash
-python sync_levels.py export   # 从 HTML 的 BUILTIN_LEVELS 导出 → 关卡/N_名称.json（关卡数取 BUILTIN_LEVELS.length，不硬编码）
-python sync_levels.py import   # 从 关卡/*.json（按数字前缀排序）回写 HTML 两处 BUILTIN_LEVELS（关卡数取目录文件数）
+python sync_levels.py export [HTML文件]   # 从 HTML 的 BUILTIN_LEVELS 导出 → 关卡/N_名称.json（关卡数取 BUILTIN_LEVELS.length，不硬编码）
+python sync_levels.py import [HTML文件]   # 从 关卡/*.json（按数字前缀排序）回写 HTML 两处 BUILTIN_LEVELS（关卡数取目录文件数）
 ```
+HTML 文件名优先级：**命令行第二个参数** > **环境变量 `CT_HTML_FILE`** > 回退默认 `半挂车倒车模拟_v2.5.html`。版本升级重命名文件时，用命令行参数或设环境变量指定新文件名即可，无需改脚本。
 改动 `关卡/*.json` 后跑 `import` 重新同步 HTML；改动内置关卡想导出时跑 `export`。脚本内置替换后校验（解析断言长度一致、全为对象），防止写坏。
 
 验证三层：
