@@ -17,7 +17,7 @@ import re
 import sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-HTML = os.path.join(BASE, "半挂车倒车模拟_v2.4.html")
+HTML = os.path.join(BASE, "半挂车倒车模拟_v2.5.html")
 LEVELS_DIR = os.path.join(BASE, "关卡")
 
 MARKER = "var BUILTIN_LEVELS = ["

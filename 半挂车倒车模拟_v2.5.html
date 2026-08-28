@@ -3,11 +3,16 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>半挂车倒车模拟 v2.4（游戏 + 编辑器）</title>
+<title>半挂车倒车模拟 v2.5（游戏 + 编辑器）</title>
 <style>
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #11151a; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  /* 安全边距与按钮栏占位留白：
+     --xb-top-bar    顶部按钮距离（系统/宿主原生栏占位），改这一个值顶部所有元素同步留白
+     --xb-bottom-bar 底部按钮距离（底部按钮栏占位），改这一个值底部同步留白
+     同时叠加 env(safe-area-inset-*) 全面屏安全区（灵动岛 / Home indicator / 圆角）。 */
+  :root { --xb-top-bar: 0px; --xb-bottom-bar: 0px; }
   #gApp { display: flex; flex-direction: column; height: 100%; }
   #gMain { display: flex; flex: 1; min-height: 0; position: relative; }
   #gStage { flex: 1; position: relative; min-width: 0; background: #1b2129; }
@@ -16,7 +21,7 @@
   /* 左侧：转向控制 */
   #gLeftSide, #gRightSide {
     width: 100px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; background: #3a4453; padding: 10px 6px 54px; z-index: 6;
+    gap: 14px; background: #3a4453; padding: 10px 6px calc(var(--xb-bottom-bar) + env(safe-area-inset-bottom, 0px)); z-index: 6;
   }
   #gLeftSide { border-right: 1px solid #242c36; }
   #gRightSide { border-left: 1px solid #242c36; }
@@ -34,14 +39,16 @@
   /* 底栏：提示 + 限速 */
   #gFooter {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 6px 14px; background: #3a4453; border-top: 1px solid #242c36; z-index: 6; flex-wrap: wrap;
+    /* 底栏本身：底部安全区避开 Home indicator / 圆角 */
+    padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px)); background: #3a4453; border-top: 1px solid #242c36; z-index: 6; flex-wrap: wrap;
   }
   .hint { color: #ffd24a; font-size: 13px; text-align: center; flex: 1; min-width: 120px; user-select: none; }
 
   /* HUD */
   #gHud {
     display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
-    padding: 5px 10px; color: #e8edf2; font-size: 13px; background: #3a4453; border-bottom: 1px solid #242c36;
+    /* 顶部安全区：避开状态栏 / 灵动岛 / 圆角 + 顶部按钮距离占位 */
+    padding: calc(5px + var(--xb-top-bar) + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 5px calc(10px + env(safe-area-inset-left, 0px)); color: #e8edf2; font-size: 13px; background: #3a4453; border-bottom: 1px solid #242c36;
     z-index: 5; pointer-events: none;
   }
   .hud-group { display: flex; gap: 10px; align-items: center; background: rgba(20,24,30,.45); padding: 4px 10px; border-radius: 10px; backdrop-filter: blur(4px); white-space: nowrap; }
@@ -57,13 +64,14 @@
   /* 遮罩/弹窗 */
   #gOverlay {
     position: fixed; inset: 0; background: rgba(8,10,14,.82); color: #eef3f8; z-index: 20;
-    display: flex; align-items: flex-start; justify-content: center; padding: 20px;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: calc(20px + var(--xb-top-bar) + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
     overflow-y: auto; backdrop-filter: blur(3px);
   }
   #gOverlay.hidden { display: none; }
   .panel {
     background: #1b2129; border: 1px solid #2c3540; border-radius: 18px; padding: 22px 20px; max-width: 460px; width: 100%;
-    margin: auto;
+    margin: auto; max-height: calc(100dvh - 40px - var(--xb-top-bar) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
     box-shadow: 0 20px 60px rgba(0,0,0,.5);
   }
   /* 车辆参数设置：完全照抄游戏运行界面（#gApp 三段式），不是对话框 */
@@ -78,7 +86,7 @@
   /* 顶栏：完全照抄 #gHud（游戏 HUD 条） */
   .gv-top {
     display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between;
-    align-items: center; padding: 8px 12px; color: #e8edf2; font-size: 13px;
+    align-items: center; padding: calc(8px + var(--xb-top-bar) + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 8px calc(12px + env(safe-area-inset-left, 0px)); color: #e8edf2; font-size: 13px;
     background: #3a4453; border-bottom: 1px solid #242c36; z-index: 5; flex: none;
   }
   .gv-head { display: flex; gap: 14px; align-items: center; background: rgba(20,24,30,.45); padding: 6px 12px; border-radius: 10px; backdrop-filter: blur(4px); }
@@ -104,7 +112,8 @@
   /* 底栏：按钮栏 + 消息栏，消息单独一行放最下面 */
   .gv-bottom {
     display: flex; flex-direction: column; align-items: center; gap: 6px;
-    padding: 6px 14px; background: #3a4453; border-top: 1px solid #242c36; z-index: 6;
+    /* 底部安全区：避开 Home indicator / 圆角 */
+    padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px)); background: #3a4453; border-top: 1px solid #242c36; z-index: 6;
     flex: none;
   }
   .gv-bottom .gv-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -289,7 +298,7 @@
   #gSteerLayer { position: absolute; inset: 0; z-index: 8; pointer-events: auto; touch-action: none; }
   #gSteerLayer.hidden { display: none; }
   #gSteerWrap {
-    position: absolute; left: 18px; bottom: 14px;
+    position: absolute; left: 18px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     display: flex; flex-direction: column; align-items: center; gap: 6px;
     pointer-events: auto;
   }
@@ -300,14 +309,14 @@
   }
   /* 方向控制按键方案：水平布置，可拖动 */
   #gDirButtons {
-    position: absolute; left: 18px; bottom: 14px;
+    position: absolute; left: 18px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     display: flex; flex-direction: row; gap: 12px; align-items: center;
     pointer-events: auto;
   }
   #gDirButtons .btn.dir { width: 70px; height: 66px; font-size: 24px; font-weight: 700; border-radius: 18px; }
   #gDirButtons.hidden { display: none; }
   #gPedalRight {
-    position: absolute; right: 18px; bottom: 14px;
+    position: absolute; right: 18px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     display: flex; flex-direction: column; gap: 12px;
     pointer-events: auto;
   }
@@ -380,7 +389,7 @@
   /* 顶部工具栏 */
   #toolbarWrap { position: relative; }
   #toolbarTop { display: none; }
-  #toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px;
+  #toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: calc(8px + var(--xb-top-bar) + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px));
     background: #3a4453; border-bottom: 1px solid #4a5766; }
   .group { display: flex; gap: 4px; align-items: center; padding: 2px; background: #1d242c; border-radius: 10px; }
   .group .label { font-size: 11px; color: #8b97a3; padding: 0 6px; }
@@ -429,7 +438,7 @@
   .prop-empty { font-size: 12px; color: #5f6b77; text-align: center; margin-top: 40px; line-height: 1.7; }
 
   /* 底部状态 */
-  #status { display: flex; gap: 16px; align-items: center; padding: 6px 12px; font-size: 12px;
+  #status { display: flex; gap: 16px; align-items: center; padding: 6px calc(12px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); font-size: 12px;
     background: #3a4453; border-top: 1px solid #4a5766; color: #aab4be; flex-wrap: nowrap; overflow: hidden; }
   #status #hint { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #status #msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
@@ -441,7 +450,7 @@
   @media (max-width: 860px) {
     /* 工具栏折叠抽屉：顶部条常驻，展开时下拉覆盖画布 */
     #toolbarTop {
-      display: flex; gap: 8px; align-items: center; padding: 6px 10px;
+      display: flex; gap: 8px; align-items: center; padding: calc(6px + var(--xb-top-bar) + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 6px calc(10px + env(safe-area-inset-left, 0px));
       background: #3a4453; border-bottom: 1px solid #4a5766; position: relative; z-index: 31;
     }
     #menuBtn { flex: 1; justify-content: center; }
@@ -453,13 +462,13 @@
     #toolbar:not(.open) { display: none; }
     /* 面板改为抽屉（无遮罩）：列表左侧滑出、属性底部滑出，点画布自动收起 */
     #listPanel {
-      position: fixed; top: 0; bottom: 0; left: 0; width: 240px; max-width: 78vw; z-index: 25;
+      position: fixed; top: calc(env(safe-area-inset-top, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px)); left: 0; width: 240px; max-width: 78vw; z-index: 25;
       display: block; overflow-y: auto; transition: transform .25s ease;
       transform: translateX(-105%); box-shadow: 0 0 24px rgba(0,0,0,.45);
     }
     #listPanel.open { transform: translateX(0); }
     #propsPanel {
-      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; max-height: 55vh;
+      position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px)); z-index: 25; max-height: calc(55vh - env(safe-area-inset-bottom, 0px));
       width: auto; min-width: 0; display: block; overflow-y: auto; transition: transform .25s ease;
       transform: translateY(105%); border-top: 1px solid #242c36; box-shadow: 0 -6px 24px rgba(0,0,0,.4);
     }
@@ -482,7 +491,8 @@
 
   /* 导入面板 */
   .em-modal { position: fixed; inset: 0; background: rgba(8,10,14,.72); z-index: 40;
-    display: flex; align-items: flex-start; justify-content: center; padding: 20px;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: calc(20px + var(--xb-top-bar) + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
     overflow-y: auto; }
   .em-modal.hidden { display: none; }
   .modal-box { background: #1b2129; border: 1px solid #2c3540; border-radius: 16px; padding: 18px;
@@ -648,7 +658,7 @@
 
 <div id="gOverlay">
   <div class="panel" id="gStartPanel">
-    <h1>🚚 半挂车倒车模拟 <span class="ver-tag">v2.4</span></h1>
+    <h1>🚚 半挂车倒车模拟 <span class="ver-tag">v2.5</span></h1>
     <p>把挂车倒进黄色虚线车位。半挂车倒车时挂车会<strong>反向甩尾</strong>——这是最难的地方，慢慢来。</p>
     <div class="levels" id="gLevelSel"></div>
     <ul>
@@ -664,6 +674,7 @@
       <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="radio" name="vehSrc" value="global">全局定义</label>
     </div>
     <button class="start-btn" id="gJudgeStartBtn" style="background:#4a6274;color:#e8edf2;margin-top:8px;">⚖ 停车判定</button>
+    <button class="start-btn" id="gInterfaceBtn" style="background:#6c5ce7;color:#fff;margin-top:8px;">🖥 界面调整</button>
     <button class="start-btn" id="gNewBtn" style="background:#2f6df0;color:#fff;margin-top:8px;">➕ 新建自定义关卡</button>
     <button class="start-btn mod" id="gModBtn" style="margin-top:8px;">✏️ 修改自定义关卡</button>
     <div style="margin-top:12px; display:flex; gap:8px; align-items:stretch; flex-wrap:wrap;">
@@ -727,6 +738,26 @@
     </div>
     <button class="start-btn" id="gJudgeStartOk" style="background:#2ecc71;color:#04210f;">✓ 完成</button>
     <button class="start-btn" id="gJudgeStartBack" style="background:#3a4452;color:#fff;margin-top:8px;">✕ 取消</button>
+  </div>
+
+  <!-- 主页内界面调整面板（安全边距 / 按钮距离设置） -->
+  <div class="panel" id="gInterfacePanel" style="display:none;">
+    <h2>🖥 界面调整</h2>
+    <p style="font-size:13px;color:#9fb6c9;margin:0 0 12px;">调整顶部 / 底部按钮栏的预留距离（留白），用于避开宿主原生栏。实时生效，自动保存。</p>
+    <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:12px;">
+      <label style="display:flex; align-items:center; gap:10px; font-size:14px;">
+        <span style="width:110px;flex:none;">顶部按钮距离</span>
+        <input type="number" id="gTopBarVal" min="0" max="200" step="1" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid #2a323c;background:#232b35;color:#e8edf2;font-size:14px;">
+        <span style="color:#8b97a3">px</span>
+      </label>
+      <label style="display:flex; align-items:center; gap:10px; font-size:14px;">
+        <span style="width:110px;flex:none;">底部按钮距离</span>
+        <input type="number" id="gBottomBarVal" min="0" max="200" step="1" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid #2a323c;background:#232b35;color:#e8edf2;font-size:14px;">
+        <span style="color:#8b97a3">px</span>
+      </label>
+    </div>
+    <button class="start-btn" id="gInterfaceReset" style="background:#5a6673;color:#e8edf2;">↺ 恢复默认</button>
+    <button class="start-btn" id="gInterfaceBack" style="background:#2ecc71;color:#04210f;margin-top:8px;">✓ 完成</button>
   </div>
 
   <!-- 主页内文本导入/导出面板（非弹窗，直接在主页展开的文本框区域） -->
@@ -3184,6 +3215,41 @@
   document.getElementById("gJudgeStartBtn").addEventListener("click", openJudgeStartPanel);
   document.getElementById("gJudgeStartOk").addEventListener("click", closeJudgeStartPanel);
   document.getElementById("gJudgeStartBack").addEventListener("click", closeJudgeStartPanel);
+
+  // ---------- 界面调整（顶部/底部按钮距离） ----------
+  var XB_TOP_DEFAULT = 0, XB_BOTTOM_DEFAULT = 0;
+  var gTopBarVal = document.getElementById("gTopBarVal");
+  var gBottomBarVal = document.getElementById("gBottomBarVal");
+  function applyInterfaceVars() {
+    var root = document.documentElement.style;
+    root.setProperty("--xb-top-bar", gTopBarVal.value + "px");
+    root.setProperty("--xb-bottom-bar", gBottomBarVal.value + "px");
+    try { localStorage.setItem("ct_interface", JSON.stringify({ top: gTopBarVal.value, bottom: gBottomBarVal.value })); } catch (e) {}
+  }
+  function openInterfacePanel() {
+    document.getElementById("gStartPanel").style.display = "none";
+    document.getElementById("gInterfacePanel").style.display = "block";
+  }
+  function closeInterfacePanel() {
+    document.getElementById("gInterfacePanel").style.display = "none";
+    document.getElementById("gStartPanel").style.display = "block";
+  }
+  document.getElementById("gInterfaceBtn").addEventListener("click", openInterfacePanel);
+  gTopBarVal.addEventListener("change", applyInterfaceVars);
+  gBottomBarVal.addEventListener("change", applyInterfaceVars);
+  document.getElementById("gInterfaceBack").addEventListener("click", closeInterfacePanel);
+  document.getElementById("gInterfaceReset").addEventListener("click", function () {
+    gTopBarVal.value = XB_TOP_DEFAULT;
+    gBottomBarVal.value = XB_BOTTOM_DEFAULT;
+    applyInterfaceVars();
+  });
+  // 启动时载入保存的界面设置
+  try {
+    var iv = JSON.parse(localStorage.getItem("ct_interface") || "{}");
+    gTopBarVal.value = (iv && iv.top) ? iv.top : XB_TOP_DEFAULT;
+    gBottomBarVal.value = (iv && iv.bottom) ? iv.bottom : XB_BOTTOM_DEFAULT;
+  } catch (e) {}
+  applyInterfaceVars();
   // 判定控件变化时实时更新主页按钮概要
   ["gJudgeMode","gJudgeDir","gJudgeTh"].forEach(function (id) {
     var el = document.getElementById(id);
@@ -4956,7 +5022,7 @@
       try { parent.postMessage({ type: "semi-game-switch" }, "*"); } catch (e) {}
       setMsg("已写入本地存储，正在切换到游戏…");
     } else {
-      window.open("半挂车倒车模拟_v2.4.html", "_blank");
+      window.open("半挂车倒车模拟_v2.5.html", "_blank");
       setMsg("已写入本地存储并打开游戏");
     }
   }
