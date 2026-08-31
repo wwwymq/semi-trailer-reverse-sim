@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>半挂车倒车模拟 v2.5（游戏 + 编辑器）</title>
+<title>半挂车倒车模拟 v2.5.1（游戏 + 编辑器）</title>
 <style>
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -660,7 +660,7 @@
 
 <div id="gOverlay">
   <div class="panel" id="gStartPanel">
-    <h1>🚚 半挂车倒车模拟 <span class="ver-tag">v2.5</span></h1>
+    <h1>🚚 半挂车倒车模拟 <span class="ver-tag">v2.5.1</span></h1>
     <p>把挂车倒进黄色虚线车位。半挂车倒车时挂车会<strong>反向甩尾</strong>——这是最难的地方，慢慢来。</p>
     <div class="levels" id="gLevelSel"></div>
     <ul>
@@ -1035,6 +1035,183 @@
 
 </div>
 <script>
+/* ============================================================
+ * App Inventor 桥接层（feat/appinventor-bridge 分支）
+ * ------------------------------------------------------------
+ * 在 MIT App Inventor WebViewer（file:///android_asset/）内运行时，
+ * Android WebView 的 localStorage 可能被禁用或每次启动清空，导致
+ * 存档（车辆参数/自定义关卡/成绩/界面布局等）静默丢失。
+ * 本分支把 localStorage 读写整体路由到 App Inventor 的
+ * WebViewString + TinyDB 原生持久化链路：
+ *
+ *   页面写 localStorage  -> 内存 map -> 立即 setWebViewString(无防抖)
+ *     -> App 端 WebViewStringChange -> TinyDB.StoreValue
+ *   页面读 localStorage  <- 内存 map（启动时从 WebViewString 轮询恢复，
+ *     轮询以吸收 Screen1.Initialize 晚于页面加载的时间差）
+ *
+ * 普通浏览器（检测不到 window.AppInventor）：原样使用原生
+ * localStorage，行为与主干完全一致，桥接层零侵入。
+ *
+ * 关键修复点（相对于初版）：
+ *   1) 写入改为「立即」同步 setWebViewString，不再依赖 300ms 防抖或
+ *      pagehide —— App Inventor 关闭 App 时这两者常常来不及触发，会导致
+ *      导入的关卡/参数根本没写进 TinyDB，下次启动全丢。
+ *   2) 提供 window.SemiStore.whenReady(fn)：游戏所有「启动期依赖存档的
+ *      读取」都包进它，等桥接层把 mem 从 WebViewString 恢复完成后再读，
+ *      解决「游戏同步读取早于异步恢复」的时序竞争。
+ *   3) 修复 readFromWS 解析：写入格式是 {__semi_ws__:1, data:mem}，
+ *      读取必须取 o.data（不是 o.__semi_ws__.data），否则永远解析失败。
+ *
+ * 调试：App Inventor 路径下页面左上角会显示实时调试浮层（点击可隐藏）。
+ *       普通浏览器不显示、不报错。排查「存档加载不出来」看浮层即可。
+ *
+ * App Inventor 端需要配置（详见 appinventor-guide.html）：
+ *   WebViewer1.HomeUrl  = "file:///android_asset/index.html"
+ *   Screen1.Initialize  : 先 setWebViewString(TinyDB1.GetValue("semi_app_state_v1",""))
+ *                         再 set HomeUrl
+ *   WebViewStringChange : TinyDB1.StoreValue("semi_app_state_v1", newString)
+ *                         切勿在此回写 WebViewString（会死循环）
+ * ============================================================ */
+(function () {
+  "use strict";
+
+  // ---------- 调试浮层（仅 App Inventor 路径下开启；普通浏览器 __dbg 直接 return，零影响） ----------
+  var __dbgOn = false;
+  var __dbgEl = null;
+  function __dbg() {
+    if (!__dbgOn) return;
+    try {
+      if (!__dbgEl) {
+        __dbgEl = document.createElement("div");
+        __dbgEl.style.cssText = "position:fixed;left:6px;top:6px;max-width:48vw;max-height:64vh;overflow:auto;z-index:2147483647;background:rgba(0,0,0,.86);color:#7CFC00;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:6px 8px;border:1px solid #3a3;border-radius:6px;white-space:pre-wrap;";
+        __dbgEl.title = "点击隐藏/显示调试";
+        __dbgEl.addEventListener("click", function () {
+          __dbgEl.style.display = (__dbgEl.style.display === "none") ? "" : "none";
+        });
+        document.body.appendChild(__dbgEl);
+      }
+      var parts = Array.prototype.slice.call(arguments).map(function (a) {
+        try { return (a && typeof a === "object") ? JSON.stringify(a) : String(a); } catch (e) { return String(a); }
+      });
+      var line = document.createElement("div");
+      line.textContent = "• " + parts.join(" ");
+      __dbgEl.appendChild(line);
+      while (__dbgEl.childNodes.length > 240) __dbgEl.removeChild(__dbgEl.firstChild);
+    } catch (e) {}
+  }
+
+  var KEY = "semi_app_state_v1"; // 与 App Inventor 端 TinyDB tag 保持一致
+
+  // 存储就绪通知：游戏启动读取需等待本桥接层恢复完成（App Inventor 下恢复是异步的）
+  var Store = {
+    ready: false, _q: [],
+    whenReady: function (fn) { if (this.ready) fn(); else this._q.push(fn); },
+    _done: function () {
+      if (this.ready) return;
+      this.ready = true;
+      // 注意：普通浏览器分支也会调用 _done，此时 mem/applied 尚未定义（hoisted 为 undefined），
+      // 故用安全三元，避免 Object.keys(undefined) 抛错中断整个桥接层。
+      var info = "Store ready: applied=" + (typeof applied !== "undefined" ? applied : "?") +
+                 ", mem keys=" + (typeof mem !== "undefined" && mem ? Object.keys(mem).length : 0);
+      __dbg(info);
+      var q = this._q; this._q = [];
+      for (var i = 0; i < q.length; i++) { try { q[i](); } catch (e) {} }
+    }
+  };
+  window.SemiStore = Store;
+
+  function isAppInventor() {
+    try {
+      return typeof window.AppInventor !== "undefined" && window.AppInventor &&
+        typeof window.AppInventor.setWebViewString === "function" &&
+        typeof window.AppInventor.getWebViewString === "function";
+    } catch (e) { return false; }
+  }
+  // 普通浏览器：不做任何覆盖，保持原生 localStorage，并立即通知就绪
+  if (!isAppInventor()) { Store._done(); return; }
+
+  // ---------- App Inventor 路径 ----------
+  // 调试浮层默认关闭（__dbgOn=false，不显示、零性能影响）。
+  // 真机排查「存档加载不出来」时，把下面改为 true，页面左上角即显示实时桥接日志（点击浮层可隐藏）；
+  // 再把启动时的 init / getWebViewString / readFromWS / flush / Store ready 几行发来即可定位。
+  __dbgOn = false;
+  __dbg("init: 进入 App Inventor 路径, KEY=" + KEY);
+  __dbg("配置提示: HomeUrl=file:///android_asset/index.html, 且 Screen1.Initialize 须【先 setWebViewString(TinyDB 值) 再设 HomeUrl】, TinyDB tag=semi_app_state_v1");
+  var mem = {};                  // 内存镜像：模拟整个 localStorage
+  var dirty = false;             // 本页面是否已产生写入（防止启动轮询用旧值覆盖新写入）
+
+  function readFromWS() {
+    try {
+      var s = window.AppInventor.getWebViewString();
+      __dbg("getWebViewString:", typeof s === "string" ? JSON.stringify(s.slice(0, 200)) : "[" + typeof s + "]");
+      if (typeof s !== "string" || !s) return null;
+      var o = JSON.parse(s);
+      if (o && o.__semi_ws__ && typeof o.data === "object") {
+        __dbg("readFromWS: 解析成功, keys=" + Object.keys(o.data).length);
+        return o.data;
+      }
+      __dbg("readFromWS: 不是桥接格式(缺 __semi_ws__ 或 data)");
+    } catch (e) {
+      __dbg("readFromWS: JSON.parse 失败 -> " + String(e));
+    }
+    return null;
+  }
+  // 立即把整个 mem 同步写出（App Inventor 下不能依赖定时器或卸载事件）
+  function flush() {
+    try {
+      var payload = JSON.stringify({ __semi_ws__: 1, data: mem });
+      window.AppInventor.setWebViewString(payload);
+      __dbg("flush: 写入 WebViewString, bytes=" + payload.length + ", mem keys=" + Object.keys(mem).length);
+      dirty = false;
+    } catch (e) { __dbg("flush 失败 -> " + String(e)); }
+  }
+  function markDirty() { dirty = true; flush(); }
+
+  // 启动恢复：先同步取一次，随后轮询（吸收 App 端 Initialize 晚于页面加载的时序差）
+  var applied = false;
+  function applyFromWS() {
+    if (applied) return true;
+    if (dirty) return true; // 本页面已写入，拒绝旧值覆盖
+    var d = readFromWS();
+    if (d) { mem = d; applied = true; return true; }
+    return false;
+  }
+
+  if (applyFromWS()) {
+    __dbg("启动: 首次同步即从 WebViewString 恢复存档成功");
+    Store._done();
+  } else {
+    var tries = 0;
+    (function poll() {
+      if (applyFromWS()) { __dbg("启动: 轮询第 " + tries + " 次后恢复存档成功"); Store._done(); return; }
+      tries += 1;
+      if (tries < 40) setTimeout(poll, 150);  // 约 6s
+      else {
+        __dbg("启动: 轮询 6s 超时仍未取到存档 -> Store 已标记 ready 但 mem 为空。请检查: 1) TinyDB 是否已有 semi_app_state_v1; 2) Screen1.Initialize 是否先 setWebViewString 再设 HomeUrl; 3) WebViewStringChange 是否 StoreValue 而非回写");
+        Store._done();
+      }
+    })();
+  }
+
+  // localStorage 兼容 shim
+  var shim = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+    setItem: function (k, v) { mem[k] = String(v); __dbg("localStorage.setItem: " + k + " = " + String(v).slice(0, 90)); markDirty(); },
+    removeItem: function (k) { delete mem[k]; __dbg("localStorage.removeItem: " + k); markDirty(); },
+    clear: function () { __dbg("localStorage.clear"); mem = {}; markDirty(); },
+    key: function (i) { return Object.keys(mem)[i] || null; }
+  };
+  Object.defineProperty(shim, "length", { get: function () { return Object.keys(mem).length; } });
+  try { Object.defineProperty(window, "localStorage", { value: shim, configurable: true }); } catch (e) {}
+
+  // 卸载/切后台兜底（即便已改为立即写入，仍可保底再刷一次）
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") flush();
+  });
+})();
+</script>
+<script>
 
 (function () {
   "use strict";
@@ -1163,8 +1340,12 @@
       userVehicle = JSON.parse(raw);
     } catch (e) { userVehicle = null; }
   }
-  loadVehicleConfig();
-  initVehSrc();
+  // 包进 SemiStore.whenReady：App Inventor 下需等桥接层从 WebViewString/TinyDB 恢复 mem 后再读取车辆参数
+  (function () {
+    var run = function () { loadVehicleConfig(); initVehSrc(); };
+    if (window.SemiStore && window.SemiStore.whenReady) window.SemiStore.whenReady(run);
+    else run();
+  })();
   var MAX_STEER = 0.60;      // ~34° 更大转向角，甩尾更易打出来
   var STEER_RATE = 1.25;
   var RETURN_RATE = 2.3;
@@ -3139,20 +3320,27 @@
     e.target.value = "";
   });
   // 编辑器「测试」写入的本地存储关卡，自动载入
-  try {
-    var ct = localStorage.getItem("ct_custom_level");
-    if (ct) importLevelText(ct, false);
-  } catch (e) {}
-  // 加载所有已保存的导入/自定义关卡（ct_saved_levels）——主页列表可见、可玩、可删除
-  try {
-    var savedArr = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]");
-    if (Array.isArray(savedArr)) savedArr.forEach(function (sl) {
-      if (sl && sl.bay && sl.name) {
-        var dup = LEVELS.some(function (x) { return x.name === sl.name; });
-        if (!dup) { LEVELS.push(sl); addLevelCard(LEVELS.length - 1); }
-      }
-    });
-  } catch (e) {}
+  // （包进 SemiStore.whenReady：App Inventor 下需等桥接层恢复 mem 后再读取）
+  (function () {
+    var run = function () {
+      try {
+        var ct = localStorage.getItem("ct_custom_level");
+        if (ct) importLevelText(ct, false);
+      } catch (e) {}
+      // 加载所有已保存的导入/自定义关卡（ct_saved_levels）——主页列表可见、可玩、可删除
+      try {
+        var savedArr = JSON.parse(localStorage.getItem("ct_saved_levels") || "[]");
+        if (Array.isArray(savedArr)) savedArr.forEach(function (sl) {
+          if (sl && sl.bay && sl.name) {
+            var dup = LEVELS.some(function (x) { return x.name === sl.name; });
+            if (!dup) { LEVELS.push(sl); addLevelCard(LEVELS.length - 1); }
+          }
+        });
+      } catch (e) {}
+    };
+    if (window.SemiStore && window.SemiStore.whenReady) window.SemiStore.whenReady(run);
+    else run();
+  })();
 
   function startGame() {
     applyJudgeOverride();   // 应用游戏内停车判定设置（沿用关卡或自定义）
@@ -3245,13 +3433,19 @@
     gBottomBarVal.value = XB_BOTTOM_DEFAULT;
     applyInterfaceVars();
   });
-  // 启动时载入保存的界面设置
-  try {
-    var iv = JSON.parse(localStorage.getItem("ct_interface") || "{}");
-    gTopBarVal.value = (iv && iv.top) ? iv.top : XB_TOP_DEFAULT;
-    gBottomBarVal.value = (iv && iv.bottom) ? iv.bottom : XB_BOTTOM_DEFAULT;
-  } catch (e) {}
-  applyInterfaceVars();
+  // 启动时载入保存的界面设置（包进 whenReady，等桥接恢复 mem）
+  (function () {
+    var run = function () {
+      try {
+        var iv = JSON.parse(localStorage.getItem("ct_interface") || "{}");
+        gTopBarVal.value = (iv && iv.top) ? iv.top : XB_TOP_DEFAULT;
+        gBottomBarVal.value = (iv && iv.bottom) ? iv.bottom : XB_BOTTOM_DEFAULT;
+      } catch (e) {}
+      applyInterfaceVars();
+    };
+    if (window.SemiStore && window.SemiStore.whenReady) window.SemiStore.whenReady(run);
+    else run();
+  })();
   // 判定控件变化时实时更新主页按钮概要
   ["gJudgeMode","gJudgeDir","gJudgeTh"].forEach(function (id) {
     var el = document.getElementById(id);
@@ -3440,7 +3634,12 @@
       syncTLSync();
     } catch (e) {}
   }
-  loadVehicleConfig();
+  // 包进 SemiStore.whenReady：App Inventor 下需等桥接恢复 mem 后再读取车辆参数
+  (function () {
+    var run = function () { loadVehicleConfig(); };
+    if (window.SemiStore && window.SemiStore.whenReady) window.SemiStore.whenReady(run);
+    else run();
+  })();
   var OBJECT_COLORS = ["#8a93a0", "#4caf50", "#b07cc9", "#e0a94a", "#5b9bd5", "#e07070"];
   var PATTERNS = [
     { id: "hatch", name: "斜纹(建筑)" },

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>App Inventor 桥接配置说明 · 半挂车倒车模拟</title>
+<style>
+  :root { --bg:#0f1419; --card:#1b232d; --ink:#e8edf2; --sub:#9aa7b4; --acc:#4aa3ff; --ok:#2ecc71; --warn:#ffb347; --code:#0c1014; --line:#2a3540; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; line-height:1.7; }
+  .wrap { max-width:880px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h2 { font-size:20px; margin:38px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:16px; margin:22px 0 8px; color:var(--acc); }
+  p, li { color:var(--sub); }
+  .lead { color:var(--sub); margin-top:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:14px 0; }
+  code { background:var(--code); color:#ffd24a; padding:1px 6px; border-radius:5px; font-size:13px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow:auto; font-size:13px; color:#cfd8e0; }
+  pre .c { color:#6b7785; }     /* 注释 */
+  pre .k { color:#4aa3ff; }     /* 关键字/块名 */
+  pre .s { color:#2ecc71; }     /* 字符串 */
+  .tag { display:inline-block; font-size:12px; padding:2px 9px; border-radius:20px; margin-right:6px; }
+  .t-ok { background:rgba(46,204,113,.15); color:var(--ok); }
+  .t-warn { background:rgba(255,179,71,.15); color:var(--warn); }
+  .t-acc { background:rgba(74,163,255,.15); color:var(--acc); }
+  table { width:100%; border-collapse:collapse; margin:10px 0; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { color:var(--ink); }
+  .note { border-left:3px solid var(--warn); padding:8px 14px; background:rgba(255,179,71,.07); border-radius:0 8px 8px 0; margin:12px 0; }
+  .step { counter-reset:step; }
+  .step > h3::before { counter-increment:step; content:"步骤 " counter(step) " · "; color:var(--acc); }
+  a { color:var(--acc); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>App Inventor 桥接配置说明</h1>
+  <p class="lead">把《半挂车倒车模拟》打包成可安装的 Android App，并让存档（车辆参数 / 自定义关卡 / 成绩 / 界面布局）在 App Inventor 的 WebView 里持久保存。</p>
+
+  <div class="card">
+    <p style="margin:0"><span class="tag t-ok">已内置</span>游戏 HTML 已注入桥接层（<code>半挂车倒车模拟_v2.5.html</code> 首段脚本）。在 App Inventor WebViewer 内运行时，<code>localStorage</code> 自动改走 <b>WebViewString + TinyDB</b>；在普通桌面浏览器打开则保持原生 <code>localStorage</code>，行为完全不变。你只需在 App Inventor 端按本文搭好积木即可。</p>
+  </div>
+
+  <h2>1. 准备资源（Designer 之前）</h2>
+  <ul>
+    <li>本作是<b>单一自包含 HTML</b>（CSS/JS 已内联、无外部 CDN 依赖），可直接上传。若日后引入外部库，需把库文件一并上传到 Media 并改用相对路径。</li>
+    <li>在 App Inventor 项目的 <b>Media</b> 中上传 <code>半挂车倒车模拟_v2.5.html</code>。建议上传时改名为 <code>index.html</code>，这样下面的 HomeUrl 写法最简洁。</li>
+    <li><span class="tag t-warn">注意</span>文件名必须与后续 <code>HomeUrl</code> 完全一致（含扩展名、大小写）。</li>
+  </ul>
+
+  <h2>2. 设计视图（Designer）</h2>
+  <table>
+    <tr><th>组件</th><th>设置</th></tr>
+    <tr><td><code>WebViewer1</code></td><td>Width = Fill parent，Height = Fill parent</td></tr>
+    <tr><td><code>TinyDB1</code></td><td>默认即可（无需改名）</td></tr>
+    <tr><td><code>Screen1</code></td><td>可选：设置 App 名称 / 图标</td></tr>
+  </table>
+
+  <h2>3. 逻辑积木（Blocks）</h2>
+
+  <div class="step">
+    <h3>Screen1.Initialize — 先恢复存档，再加载页面</h3>
+    <pre><span class="c">// 顺序很重要：先写入 WebViewString，再设 HomeUrl</span>
+<span class="k">when</span> Screen1.Initialize
+  <span class="k">set</span> WebViewer1.WebViewString <span class="k">to</span>
+    TinyDB1.GetValue( <span class="s">"semi_app_state_v1"</span>, <span class="s">""</span> )
+  <span class="k">set</span> WebViewer1.HomeUrl <span class="k">to</span>
+    <span class="s">"file:///android_asset/index.html"</span></pre>
+    <div class="note">HomeUrl 必须是完整路径 <code>file:///android_asset/...</code>，裸写 <code>"index.html"</code> 在多数机型上加载失败。若你保留原名上传，这里改成 <code>file:///android_asset/半挂车倒车模拟_v2.5.html</code>。</div>
+  </div>
+
+  <div class="step">
+    <h3>WebViewer1.WebViewStringChange — 落盘到 TinyDB</h3>
+    <pre><span class="k">when</span> WebViewer1.WebViewStringChange <span class="k">newString</span>
+  TinyDB1.StoreValue( <span class="s">"semi_app_state_v1"</span>, newString )</pre>
+    <div class="note"><span class="tag t-warn">切勿</span>在该事件里再 <code>set WebViewString</code> —— 它会触发自身，形成死循环。这里只负责「持久化」。</div>
+  </div>
+
+  <h2>4. 桥接原理</h2>
+  <div class="card">
+    <p style="margin:0 0 6px;color:var(--ink)"><b>写入存档</b></p>
+    <p style="margin:0">页面 <code>localStorage.setItem(...)</code> → 内存镜像 → <b>立即同步</b> <code>setWebViewString</code>（不再依赖防抖 / pagehide）→ 触发 <code>WebViewStringChange</code> → <code>TinyDB.StoreValue</code></p>
+    <p style="margin:14px 0 6px;color:var(--ink)"><b>读取存档</b></p>
+    <p style="margin:0">页面 <code>localStorage.getItem(...)</code> ← 内存镜像（启动时轮询约 6 秒 / 40×150ms 恢复，吸收 <code>Screen1.Initialize</code> 可能晚于页面加载的时序差）</p>
+    <p style="margin:14px 0 6px;color:var(--ink)"><b>环境检测</b></p>
+    <p style="margin:0">用 <code>window.AppInventor</code> 区分运行环境（这是唯一可靠信号，<code>navigator.userAgent</code> 不可靠）。普通浏览器检测不到它，桥接层直接跳过，原生 <code>localStorage</code> 照常工作。</p>
+  </div>
+
+  <h2>5. 测试</h2>
+  <ul>
+    <li>用 <b>AI Companion</b> 或「Build → APK」安装。</li>
+    <li>进入游戏改车辆参数 / 建一个自定义关卡 / 刷新成绩。</li>
+    <li><b>完全关闭 App</b>（从最近任务划掉），重新打开 → 上述改动应被恢复。</li>
+    <li>桌面浏览器直接打开同一 HTML，确认原有存档逻辑不受影响。</li>
+  </ul>
+
+  <h2>6. 注意事项清单</h2>
+  <table>
+    <tr><th>项</th><th>要求</th></tr>
+    <tr><td>HomeUrl</td><td><code>file:///android_asset/</code> 完整路径，且文件名与上传的 Media 一致</td></tr>
+    <tr><td>TinyDB tag</td><td>必须严格等于 <code>semi_app_state_v1</code>（与 HTML 内 <code>KEY</code> 常量一致）</td></tr>
+    <tr><td>WebViewStringChange</td><td>只写入 TinyDB，<b>不要</b>回写 WebViewString</td></tr>
+    <tr><td>外部资源</td><td>不要依赖 CDN；离线时 WebView 加载 <code>file://</code> 无网络</td></tr>
+    <tr><td>版本控制</td><td><code>.aia</code> 工程建议入 git；<code>.apk</code> 是频繁变更的二进制，应加入 <code>.gitignore</code> 忽略</td></tr>
+  </table>
+
+  <h2>7. 调试浮层（可选排错）</h2>
+  <div class="card">
+    <p style="margin:0 0 6px;color:var(--ink)"><b>已内置调试浮层</b></p>
+    <p style="margin:0">桥接脚本内置一个调试浮层（App Inventor 运行时显示在页面左上角，点击可隐藏）。正式发布时<b>默认关闭</b>，对使用零影响。需排查「存档加载不出来」时：</p>
+    <ul>
+      <li>打开 <code>半挂车倒车模拟_v2.5.html</code>，定位首个 <code>&lt;script&gt;</code> 内桥接层顶部，把 <code>__dbgOn = false;</code> 改为 <code>true</code>；</li>
+      <li>重新上传为 <code>index.html</code> 并构建运行；</li>
+      <li>浮层会逐条打印 <code>init / getWebViewString / readFromWS / flush / Store ready</code>，把这几行发来即可定位。</li>
+    </ul>
+    <p style="margin:10px 0 0;color:var(--ink)"><b>常见现象对照</b></p>
+    <ul>
+      <li><code>getWebViewString: ""</code> → App 端 <code>Screen1.Initialize</code> 没在设 HomeUrl 前写入 TinyDB 值，或 TinyDB 尚空（之前从没存成功）。</li>
+      <li><code>readFromWS: 不是桥接格式</code> → WebViewString 被其它内容占用。</li>
+      <li>导入关卡后无 <code>flush: 写入 WebViewString</code> → 写入链路（setWebViewString→WebViewStringChange→StoreValue）未接通。</li>
+    </ul>
+  </div>
+
+  <p style="margin-top:30px;color:var(--sub);font-size:13px">分支：<code>feat/appinventor-bridge</code> · 桥接层位置：<code>半挂车倒车模拟_v2.5.html</code> 首个 <code>&lt;script&gt;</code> 之前的独立脚本块 · 版本 v2.5.1。</p>
+
+</div>
+</body>
+</html>
