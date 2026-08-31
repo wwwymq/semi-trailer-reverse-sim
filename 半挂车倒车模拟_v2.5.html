@@ -39,8 +39,8 @@
   /* 底栏：提示 + 限速 */
   #gFooter {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    /* 底栏本身：底部安全区避开 Home indicator / 圆角 */
-    padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px)); background: #3a4453; border-top: 1px solid #242c36; z-index: 6; flex-wrap: wrap;
+    /* 底栏：底部按钮距离 + 安全区避开 Home indicator / 圆角 */
+    padding: 6px 14px calc(6px + var(--xb-bottom-bar) + env(safe-area-inset-bottom, 0px)); background: #3a4453; border-top: 1px solid #242c36; z-index: 6; flex-wrap: wrap;
   }
   .hint { color: #ffd24a; font-size: 13px; text-align: center; flex: 1; min-width: 120px; user-select: none; }
 
@@ -65,13 +65,13 @@
   #gOverlay {
     position: fixed; inset: 0; background: rgba(8,10,14,.82); color: #eef3f8; z-index: 20;
     display: flex; align-items: flex-start; justify-content: center;
-    padding: calc(20px + var(--xb-top-bar) + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
+    padding: calc(20px + var(--xb-top-bar) + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + var(--xb-bottom-bar) + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
     overflow-y: auto; backdrop-filter: blur(3px);
   }
   #gOverlay.hidden { display: none; }
   .panel {
     background: #1b2129; border: 1px solid #2c3540; border-radius: 18px; padding: 22px 20px; max-width: 460px; width: 100%;
-    margin: auto; max-height: calc(100dvh - 40px - var(--xb-top-bar) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
+    margin: auto; max-height: calc(100dvh - 40px - var(--xb-top-bar) - var(--xb-bottom-bar) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
     box-shadow: 0 20px 60px rgba(0,0,0,.5);
   }
   /* 车辆参数设置：完全照抄游戏运行界面（#gApp 三段式），不是对话框 */
@@ -112,8 +112,8 @@
   /* 底栏：按钮栏 + 消息栏，消息单独一行放最下面 */
   .gv-bottom {
     display: flex; flex-direction: column; align-items: center; gap: 6px;
-    /* 底部安全区：避开 Home indicator / 圆角 */
-    padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px)); background: #3a4453; border-top: 1px solid #242c36; z-index: 6;
+    /* 底部：底部按钮距离 + 安全区避开 Home indicator / 圆角 */
+    padding: 6px 14px calc(6px + var(--xb-bottom-bar) + env(safe-area-inset-bottom, 0px)); background: #3a4453; border-top: 1px solid #242c36; z-index: 6;
     flex: none;
   }
   .gv-bottom .gv-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -298,7 +298,7 @@
   #gSteerLayer { position: absolute; inset: 0; z-index: 8; pointer-events: auto; touch-action: none; }
   #gSteerLayer.hidden { display: none; }
   #gSteerWrap {
-    position: absolute; left: 18px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    position: absolute; left: 18px; bottom: calc(14px + var(--xb-bottom-bar) + env(safe-area-inset-bottom, 0px));
     display: flex; flex-direction: column; align-items: center; gap: 6px;
     pointer-events: auto;
   }
@@ -309,14 +309,14 @@
   }
   /* 方向控制按键方案：水平布置，可拖动 */
   #gDirButtons {
-    position: absolute; left: 18px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    position: absolute; left: 18px; bottom: calc(14px + var(--xb-bottom-bar) + env(safe-area-inset-bottom, 0px));
     display: flex; flex-direction: row; gap: 12px; align-items: center;
     pointer-events: auto;
   }
   #gDirButtons .btn.dir { width: 70px; height: 66px; font-size: 24px; font-weight: 700; border-radius: 18px; }
   #gDirButtons.hidden { display: none; }
   #gPedalRight {
-    position: absolute; right: 18px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    position: absolute; right: 18px; bottom: calc(14px + var(--xb-bottom-bar) + env(safe-area-inset-bottom, 0px));
     display: flex; flex-direction: column; gap: 12px;
     pointer-events: auto;
   }
@@ -438,7 +438,7 @@
   .prop-empty { font-size: 12px; color: #5f6b77; text-align: center; margin-top: 40px; line-height: 1.7; }
 
   /* 底部状态 */
-  #status { display: flex; gap: 16px; align-items: center; padding: 6px calc(12px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); font-size: 12px;
+  #status { display: flex; gap: 16px; align-items: center; padding: 6px calc(12px + env(safe-area-inset-right, 0px)) calc(6px + var(--xb-bottom-bar) + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); font-size: 12px;
     background: #3a4453; border-top: 1px solid #4a5766; color: #aab4be; flex-wrap: nowrap; overflow: hidden; }
   #status #hint { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #status #msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
