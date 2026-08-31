@@ -458,6 +458,8 @@
       position: absolute; left: 0; right: 0; top: 100%; z-index: 30;
       max-height: 70vh; overflow-y: auto; background: #161b21; border-bottom: 1px solid #242c36;
       box-shadow: 0 14px 28px rgba(0,0,0,.45);
+      /* 窄屏下拉抽屉：顶部偏置已在 #toolbarTop 应用，抽屉自身不再叠加 */
+      padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px));
     }
     #toolbar:not(.open) { display: none; }
     /* 面板改为抽屉（无遮罩）：列表左侧滑出、属性底部滑出，点画布自动收起 */
