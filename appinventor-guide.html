@@ -123,6 +123,18 @@
     </ul>
   </div>
 
+  <h2>8. 本次修复的根因与经验</h2>
+  <div class="card">
+    <p style="margin:0 0 6px;color:var(--ink)"><b>根因 1 · 读取解析写错（存档永远加载不出）</b></p>
+    <p style="margin:0">写入结构是 <code>{"__semi_ws__":1, "data": mem}</code>，但读取却取 <code>o.__semi_ws__.data</code>——而 <code>__semi_ws__</code> 是数字 <code>1</code>，没有 <code>.data</code> 属性，导致解析永远失败返回 <code>null</code>。修复：读取取 <code>o.data</code>。</p>
+    <p style="margin:14px 0 6px;color:var(--ink)"><b>根因 2 · 写入链路丢失</b></p>
+    <p style="margin:0">初版写入依赖 300ms 防抖 + <code>pagehide</code>，而 App Inventor 关闭 App 时这两者常常来不及触发，导致写入没进 TinyDB、下次启动全丢。修复：<code>setItem/removeItem/clear</code> 时<b>立即同步</b> <code>setWebViewString</code>。</p>
+    <p style="margin:14px 0 6px;color:var(--ink)"><b>根因 3 · 读时序竞争</b></p>
+    <p style="margin:0">游戏启动的读取是同步的，早于桥接层从 WebViewString/TinyDB 异步恢复 <code>mem</code>。修复：新增 <code>window.SemiStore.whenReady()</code>，4 处启动读取（车辆参数 / 关卡 / 界面设置 / 编辑器车辆参数）都包进它，恢复完成后再读。</p>
+    <p style="margin:14px 0 6px;color:var(--ink)"><b>编码经验</b></p>
+    <p style="margin:0">对脚本块做零散 <code>replace</code> 容易出错（括号/字符串匹配误判）。应<b>整体重写</b>整段脚本块，并用「括号/字符串/注释三态状态机」做平衡校验后再落盘。</p>
+  </div>
+
   <p style="margin-top:30px;color:var(--sub);font-size:13px">分支：<code>feat/appinventor-bridge</code> · 桥接层位置：<code>半挂车倒车模拟_v2.5.1.html</code> 首个 <code>&lt;script&gt;</code> 之前的独立脚本块 · 版本 v2.5.1。</p>
 
 </div>
