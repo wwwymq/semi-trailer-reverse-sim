@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>半挂车倒车模拟 v2.5.1（游戏 + 编辑器）</title>
+<title>半挂车倒车模拟 v2.5.2（游戏 + 编辑器）</title>
 <style>
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -660,7 +660,7 @@
 
 <div id="gOverlay">
   <div class="panel" id="gStartPanel">
-    <h1>🚚 半挂车倒车模拟 <span class="ver-tag">v2.5.1</span></h1>
+    <h1>🚚 半挂车倒车模拟 <span class="ver-tag">v2.5.2</span></h1>
     <p>把挂车倒进黄色虚线车位。半挂车倒车时挂车会<strong>反向甩尾</strong>——这是最难的地方，慢慢来。</p>
     <div class="levels" id="gLevelSel"></div>
     <ul>
@@ -3464,11 +3464,15 @@
       if (window.semiSwitch) window.semiSwitch("editor");
       return;
     }
+    // 返回主页时让选关高亮与当前关卡(curLevel)一致，避免「指向 X 却进入 Y」
+    selectLevel(curLevel);
     document.getElementById("gStartPanel").style.display = "block";
     document.getElementById("gOverlay").classList.remove("hidden");
   });
   document.getElementById("gNextBtn").addEventListener("click", function(){
     if (curLevel < LEVELS.length - 1) curLevel++;
+    // 同步选关高亮与判定到新关卡，确保主页选关指向与开始游戏一致
+    selectLevel(curLevel);
     document.getElementById("gWinPanel").style.display = "none";
     document.getElementById("gOverlay").classList.add("hidden");
     resetState(); running = true;
@@ -5223,7 +5227,7 @@
       try { parent.postMessage({ type: "semi-game-switch" }, "*"); } catch (e) {}
       setMsg("已写入本地存储，正在切换到游戏…");
     } else {
-      window.open("半挂车倒车模拟_v2.5.1.html", "_blank");
+      window.open("半挂车倒车模拟_v2.5.2.html", "_blank");
       setMsg("已写入本地存储并打开游戏");
     }
   }

@@ -40,13 +40,13 @@
   <p class="lead">把《半挂车倒车模拟》打包成可安装的 Android App，并让存档（车辆参数 / 自定义关卡 / 成绩 / 界面布局）在 App Inventor 的 WebView 里持久保存。</p>
 
   <div class="card">
-    <p style="margin:0"><span class="tag t-ok">已内置</span>游戏 HTML 已注入桥接层（<code>半挂车倒车模拟_v2.5.1.html</code> 首段脚本）。在 App Inventor WebViewer 内运行时，<code>localStorage</code> 自动改走 <b>WebViewString + TinyDB</b>；在普通桌面浏览器打开则保持原生 <code>localStorage</code>，行为完全不变。你只需在 App Inventor 端按本文搭好积木即可。</p>
+    <p style="margin:0"><span class="tag t-ok">已内置</span>游戏 HTML 已注入桥接层（<code>半挂车倒车模拟_v2.5.2.html</code> 首段脚本）。在 App Inventor WebViewer 内运行时，<code>localStorage</code> 自动改走 <b>WebViewString + TinyDB</b>；在普通桌面浏览器打开则保持原生 <code>localStorage</code>，行为完全不变。你只需在 App Inventor 端按本文搭好积木即可。</p>
   </div>
 
   <h2>1. 准备资源（Designer 之前）</h2>
   <ul>
     <li>本作是<b>单一自包含 HTML</b>（CSS/JS 已内联、无外部 CDN 依赖），可直接上传。若日后引入外部库，需把库文件一并上传到 Media 并改用相对路径。</li>
-    <li>在 App Inventor 项目的 <b>Media</b> 中上传 <code>半挂车倒车模拟_v2.5.1.html</code>。建议上传时改名为 <code>index.html</code>，这样下面的 HomeUrl 写法最简洁。</li>
+    <li>在 App Inventor 项目的 <b>Media</b> 中上传 <code>半挂车倒车模拟_v2.5.2.html</code>。建议上传时改名为 <code>index.html</code>，这样下面的 HomeUrl 写法最简洁。</li>
     <li><span class="tag t-warn">注意</span>文件名必须与后续 <code>HomeUrl</code> 完全一致（含扩展名、大小写）。</li>
   </ul>
 
@@ -68,7 +68,7 @@
     TinyDB1.GetValue( <span class="s">"semi_app_state_v1"</span>, <span class="s">""</span> )
   <span class="k">set</span> WebViewer1.HomeUrl <span class="k">to</span>
     <span class="s">"file:///android_asset/index.html"</span></pre>
-    <div class="note">HomeUrl 必须是完整路径 <code>file:///android_asset/...</code>，裸写 <code>"index.html"</code> 在多数机型上加载失败。若你保留原名上传，这里改成 <code>file:///android_asset/半挂车倒车模拟_v2.5.1.html</code>。</div>
+    <div class="note">HomeUrl 必须是完整路径 <code>file:///android_asset/...</code>，裸写 <code>"index.html"</code> 在多数机型上加载失败。若你保留原名上传，这里改成 <code>file:///android_asset/半挂车倒车模拟_v2.5.2.html</code>。</div>
   </div>
 
   <div class="step">
@@ -111,7 +111,7 @@
     <p style="margin:0 0 6px;color:var(--ink)"><b>已内置调试浮层</b></p>
     <p style="margin:0">桥接脚本内置一个调试浮层（App Inventor 运行时显示在页面左上角，点击可隐藏）。正式发布时<b>默认关闭</b>，对使用零影响。需排查「存档加载不出来」时：</p>
     <ul>
-      <li>打开 <code>半挂车倒车模拟_v2.5.1.html</code>，定位首个 <code>&lt;script&gt;</code> 内桥接层顶部，把 <code>__dbgOn = false;</code> 改为 <code>true</code>；</li>
+      <li>打开 <code>半挂车倒车模拟_v2.5.2.html</code>，定位首个 <code>&lt;script&gt;</code> 内桥接层顶部，把 <code>__dbgOn = false;</code> 改为 <code>true</code>；</li>
       <li>重新上传为 <code>index.html</code> 并构建运行；</li>
       <li>浮层会逐条打印 <code>init / getWebViewString / readFromWS / flush / Store ready</code>，把这几行发来即可定位。</li>
     </ul>
@@ -135,7 +135,7 @@
     <p style="margin:0">对脚本块做零散 <code>replace</code> 容易出错（括号/字符串匹配误判）。应<b>整体重写</b>整段脚本块，并用「括号/字符串/注释三态状态机」做平衡校验后再落盘。</p>
   </div>
 
-  <p style="margin-top:30px;color:var(--sub);font-size:13px">分支：<code>feat/appinventor-bridge</code> · 桥接层位置：<code>半挂车倒车模拟_v2.5.1.html</code> 首个 <code>&lt;script&gt;</code> 之前的独立脚本块 · 版本 v2.5.1。</p>
+  <p style="margin-top:30px;color:var(--sub);font-size:13px">分支：<code>feat/appinventor-bridge</code> · 桥接层位置：<code>半挂车倒车模拟_v2.5.2.html</code> 首个 <code>&lt;script&gt;</code> 之前的独立脚本块 · 版本 v2.5.2。</p>
 
 </div>
 </body>
