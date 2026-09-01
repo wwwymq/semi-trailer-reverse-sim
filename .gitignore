@@ -4,3 +4,4 @@ _t_*.png
 _t_*.js
 *.tmp
 node_modules/
+*.apk
